@@ -38,6 +38,16 @@ class PosMultiSaleTest extends TestCase
         Sanctum::actingAs(User::factory()->create(['role' => Roles::CASHIER]), ['admin:access']);
     }
 
+    private function hold(Showtime $showtime, array $seatKeys): int
+    {
+        return (int) $this->postJson('/api/pos/hold', [
+            'showtime_id' => $showtime->id,
+            'seatKeys' => $seatKeys,
+            'customer_name' => 'Kiss Pál',
+            'customer_phone' => '+36301234567',
+        ])->assertSuccessful()->json('reservation.id');
+    }
+
     public function test_one_transaction_sells_tickets_for_several_programs(): void
     {
         $this->cashier();
@@ -180,5 +190,76 @@ class PosMultiSaleTest extends TestCase
         ])->assertStatus(422);
 
         $this->assertSame(0, Ticket::count());
+    }
+
+    public function test_cart_reservation_is_paid_together_with_tickets_and_services(): void
+    {
+        $this->cashier();
+        $a = $this->showtime('Egyik');
+        $b = $this->showtime('Masik');
+        $castle = ExtraService::create(['name' => 'Sarkanyvar', 'price' => 1000, 'kind' => ExtraService::KIND_SERVICE]);
+        $reservationId = $this->hold($a, ['A-01', 'A-02']);
+
+        $response = $this->postJson('/api/pos/sell-multi', [
+            'items' => [['showtime_id' => $b->id, 'seatKeys' => ['B-01']]],
+            'reservations' => [['reservation_id' => $reservationId, 'seat_keys' => ['A-01', 'A-02']]],
+            'services' => [['service_id' => $castle->id, 'quantity' => 1]],
+            'payments' => [['method' => 'cash', 'amount' => 5000], ['method' => 'card', 'amount' => 3000]],
+        ])->assertCreated();
+
+        $this->assertCount(2, $response->json('reservations'));
+        $this->assertCount(4, $response->json('tickets'));
+        $this->assertSame('PAID', Reservation::find($reservationId)->status);
+        $this->assertSame(2, Ticket::where('reservation_id', $reservationId)->count());
+        $this->assertSame(['cash' => 5000, 'card' => 3000], PaymentSplit::amounts(Ticket::all()));
+    }
+
+    public function test_partly_paid_cart_reservation_keeps_the_other_seats_pending(): void
+    {
+        $this->cashier();
+        $a = $this->showtime('Egyik');
+        $reservationId = $this->hold($a, ['A-01', 'A-02']);
+
+        $response = $this->postJson('/api/pos/sell-multi', [
+            'reservations' => [['reservation_id' => $reservationId, 'seat_keys' => ['A-01']]],
+            'payment_method' => 'card',
+        ])->assertCreated();
+
+        $paid = Reservation::find($response->json('reservation.id'));
+        $this->assertSame('PAID', $paid->status);
+        $this->assertSame(['A-01'], $paid->items->pluck('seat_key')->all());
+        $this->assertSame(1, Ticket::count());
+
+        $original = Reservation::find($reservationId);
+        $this->assertSame('PENDING', $original->status);
+        $this->assertSame(['A-02'], $original->items->pluck('seat_key')->all());
+    }
+
+    public function test_cart_reservation_must_be_pending_and_only_its_own_seats_can_be_paid(): void
+    {
+        $this->cashier();
+        $a = $this->showtime('Egyik');
+        $b = $this->showtime('Masik');
+
+        $paidId = $this->hold($a, ['A-01']);
+        $this->postJson("/api/pos/reservations/{$paidId}/pay", ['payment_method' => 'cash'])->assertSuccessful();
+        $pendingId = $this->hold($a, ['A-02']);
+        $ticketsBefore = Ticket::count();
+
+        $this->postJson('/api/pos/sell-multi', [
+            'items' => [['showtime_id' => $b->id, 'seatKeys' => ['B-01']]],
+            'reservations' => [['reservation_id' => $paidId, 'seat_keys' => ['A-01']]],
+            'payment_method' => 'cash',
+        ])->assertStatus(422);
+
+        $this->postJson('/api/pos/sell-multi', [
+            'items' => [['showtime_id' => $b->id, 'seatKeys' => ['B-01']]],
+            'reservations' => [['reservation_id' => $pendingId, 'seat_keys' => ['A-03']]],
+            'payment_method' => 'cash',
+        ])->assertStatus(422);
+
+        $this->assertSame($ticketsBefore, Ticket::count());
+        $this->assertSame(2, Reservation::count());
+        $this->assertSame('PENDING', Reservation::find($pendingId)->status);
     }
 }

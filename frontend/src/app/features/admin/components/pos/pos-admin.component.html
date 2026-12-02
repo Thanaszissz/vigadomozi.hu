@@ -138,8 +138,8 @@
         <div *ngIf="pendingReservations.length > 0 && filteredReservations.length === 0" class="muted">Nincs találat: „{{ reservationQuery }}”</div>
         <div *ngIf="reservationQuery && filteredReservations.length > 0" class="muted">{{ filteredReservations.length }} találat / {{ pendingReservations.length }} foglalás</div>
         <button *ngFor="let r of pagedReservations; trackBy: trackReservation" type="button" class="reservation-card"
-                [class.active]="selectedReservation?.id === r.id" (click)="selectReservation(r)">
-          <span class="r-name">{{ r.customer_name || 'Névtelen' }}</span>
+                [class.active]="selectedReservation?.id === r.id" [disabled]="reservationInCart(r.id)" (click)="selectReservation(r)">
+          <span class="r-name">{{ r.customer_name || 'Névtelen' }}<small class="r-cart" *ngIf="reservationInCart(r.id)">🛒 a kosárban</small></span>
           <span class="r-phone">{{ r.customer_phone || '—' }}</span>
           <span class="r-seats">
             <span class="chip" *ngFor="let i of r.items">{{ seatLabel(i.seat_key) }}</span>
@@ -239,11 +239,11 @@
       </div>
 
       <ng-container *ngIf="hasSelection">
-        <div class="cart-box" *ngIf="mode === 'seats' && cartHasItems">
+        <div class="cart-box" *ngIf="cartHasItems">
           <div class="cart-head">
             <b>🛒 Kosár</b>
             <small>
-              <ng-container *ngIf="cartSeatCount > 0">{{ cartSeatCount }} jegy, {{ cart.length }} program</ng-container>
+              <ng-container *ngIf="cartSeatCount > 0">{{ cartSeatCount }} jegy, {{ cartProgramCount }} program</ng-container>
               <ng-container *ngIf="cartSeatCount > 0 && serviceCartCount > 0"> + </ng-container>
               <ng-container *ngIf="serviceCartCount > 0">{{ serviceCartCount }} szolgáltatás</ng-container>
             </small>
@@ -262,6 +262,19 @@
               </li>
             </ul>
           </div>
+          <div class="cart-line" *ngFor="let r of cartReservations">
+            <div class="cart-title">
+              <span><b>📌 Foglalás #{{ r.reservationId }}</b> <small>{{ r.customerName }} • {{ r.title }} • {{ r.startsAt | date:'MM.dd. HH:mm' }} • {{ r.auditorium }}</small></span>
+              <button type="button" class="cart-remove" title="A foglalás törlése a kosárból" [disabled]="processing" (click)="removeCartReservation(r)">✕</button>
+            </div>
+            <ul class="item-list">
+              <li *ngFor="let s of r.items" class="seat-line">
+                <span>{{ seatLabel(s.key) }} <small class="cat-tag" *ngIf="s.category !== 'standard'">{{ categoryLabel(s.category) }}</small></span>
+                <b>{{ s.price | number:'1.0-0' }} Ft</b>
+              </li>
+            </ul>
+            <div class="muted" *ngIf="r.items.length < r.totalCount">A többi {{ r.totalCount - r.items.length }} szék a foglalásban marad.</div>
+          </div>
           <div class="cart-line" *ngIf="serviceCart.length > 0">
             <div class="cart-title"><span><b>🎫 Egyéb szolgáltatások</b> <small>darabonként külön nyugta</small></span></div>
             <ul class="item-list">
@@ -272,7 +285,7 @@
               </li>
             </ul>
           </div>
-          <div class="muted" *ngIf="selectedSeats.length === 0">Válasszon másik előadást és további székeket, adjon hozzá egyéb szolgáltatást, vagy fizesse ki a kosarat.</div>
+          <div class="muted" *ngIf="selectionSeats.length === 0">Válasszon másik előadást, székeket vagy foglalást, adjon hozzá egyéb szolgáltatást, vagy fizesse ki a kosarat.</div>
         </div>
 
         <ul class="item-list">
@@ -310,6 +323,10 @@
           <div class="muted" *ngIf="payItems.length === 0">Pipálja ki a fenti listában, melyik jegyeket fizeti most.</div>
           <div class="muted" *ngIf="isPartialPayment && payItems.length > 0">A többi {{ reservationItems.length - payItems.length }} szék a foglalásban marad.</div>
         </div>
+
+        <button type="button" class="btn-cart" *ngIf="mode === 'reservations' && selectedReservation && !editing" [disabled]="processing || payItems.length === 0" (click)="addReservationToCart()">
+          🛒 Kosárba <small>(másik programra is vásárol)</small>
+        </button>
 
         <div class="total">
           <span>Összesen</span>
@@ -353,7 +370,7 @@
         </div>
 
         <ng-container *ngIf="!editing">
-        <label class="field" *ngIf="mode === 'seats'">
+        <label class="field" *ngIf="mode === 'seats' || cart.length > 0">
           <span>Vásárló neve (nem kötelező)</span>
           <input type="text" [(ngModel)]="customerName" maxlength="100" placeholder="Helyszíni vásárló" />
         </label>
@@ -410,7 +427,7 @@
         <div *ngIf="invoiceActive" class="hold-box invoice-box">
           <h3>🧾 Számlázási adatok</h3>
           <p class="muted">A számla a vevő alábbi adataival, {{ invoiceVatLabel }} ÁFÁ-val, kifizetettként készül.</p>
-          <p class="muted" *ngIf="mode === 'seats' && serviceCartCount > 0">A számla csak a jegyeket tartalmazza, az egyéb szolgáltatások nyugtái nem kerülnek rá.</p>
+          <p class="muted" *ngIf="serviceCartCount > 0">A számla csak a jegyeket tartalmazza, az egyéb szolgáltatások nyugtái nem kerülnek rá.</p>
           <label class="field">
             <span>Vevő neve / cégnév *</span>
             <input type="text" [(ngModel)]="invoiceBuyer.name" maxlength="200" />
@@ -536,7 +553,7 @@
         <li *ngIf="invoiceBuyer.tax_number"><span>Adószám</span><b>{{ invoiceBuyer.tax_number }}</b></li>
         <li *ngIf="invoiceBuyer.email"><span>E-mail</span><b>{{ invoiceBuyer.email }}</b></li>
         <li><span>Tételek</span><b>{{ invoiceLineAmounts.length }} db jegy</b></li>
-        <li *ngIf="mode === 'seats' && saleProgramCount > 1"><span>Számlák</span><b>programonként külön ({{ saleProgramCount }} db)</b></li>
+        <li *ngIf="saleProgramCount > 1"><span>Számlák</span><b>programonként külön ({{ saleProgramCount }} db)</b></li>
         <li><span>Fizetés módja</span><b>{{ splitMode ? 'Vegyes fizetés' : paymentMethod === 'cash' ? 'Készpénz' : paymentMethod === 'szep_card' ? 'SZÉP kártya' : 'Bankkártya' }}</b></li>
         <li *ngFor="let p of (splitMode ? splitParts : [])"><span>&nbsp;&nbsp;{{ splitLabel(p.method) }}</span><b>{{ p.amount | number:'1.0-0' }} Ft</b></li>
         <li><span>Nettó</span><b>{{ invoiceTotals.net | number:'1.0-0' }} Ft</b></li>

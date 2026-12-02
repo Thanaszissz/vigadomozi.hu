@@ -87,20 +87,26 @@ class PosController extends Controller
     }
 
     /**
-     * Egy tranzakcióban több különböző előadásra szóló jegyeladás, és/vagy egyéb szolgáltatások értékesítése:
-     * előadásonként külön foglalás készül, a szolgáltatásokból darabonként nyugta, a fizetés (akár részfizetés)
-     * az egész kosárra egyben történik, és a sorszámozás folyamatos. Bármelyik tétel ütközésekor semmi nem kerül rögzítésre.
+     * Egy tranzakcióban több különböző előadásra szóló jegyeladás, egyéb szolgáltatások értékesítése, és a kosárba tett,
+     * még ki nem fizetett foglalások kifizetése: előadásonként külön foglalás készül, a szolgáltatásokból darabonként nyugta,
+     * a fizetés (akár részfizetés) az egész kosárra egyben történik, és a sorszámozás folyamatos.
+     * Bármelyik tétel hibájakor semmi nem kerül rögzítésre.
      */
     public function sellMulti(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'items' => ['required_without:services', 'array', 'max:10'],
+            'items' => ['required_without_all:services,reservations', 'array', 'max:10'],
             'items.*.showtime_id' => ['required', 'integer', 'distinct', 'exists:showtimes,id'],
             'items.*.seatKeys' => ['required', 'array', 'min:1', 'max:20'],
             'items.*.seatKeys.*' => ['string', 'max:120', 'distinct'],
             'items.*.seat_categories' => ['nullable', 'array'],
             'items.*.seat_categories.*' => ['string', Rule::in(TicketCategory::SEAT)],
-            'services' => ['required_without:items', 'array', 'max:20'],
+            // A kosárba tett foglalások: a seat_keys a most kifizetett székek (részfizetésnél a többi a foglalásban marad)
+            'reservations' => ['required_without_all:items,services', 'array', 'max:10'],
+            'reservations.*.reservation_id' => ['required', 'integer', 'distinct', 'exists:reservations,id'],
+            'reservations.*.seat_keys' => ['required', 'array', 'min:1', 'max:20'],
+            'reservations.*.seat_keys.*' => ['string', 'max:120', 'distinct'],
+            'services' => ['required_without_all:items,reservations', 'array', 'max:20'],
             'services.*.service_id' => ['required', 'integer', 'distinct', 'exists:extra_services,id'],
             'services.*.quantity' => ['required', 'integer', 'min:1', 'max:20'],
             'payment_method' => ['required_without:payments', 'nullable', 'string', 'in:cash,card,szep_card'],
@@ -112,6 +118,7 @@ class PosController extends Controller
         ]);
 
         $items = $data['items'] ?? [];
+        $reservationRows = $data['reservations'] ?? [];
 
         $serviceLines = [];
         if (!empty($data['services'])) {
@@ -127,7 +134,8 @@ class PosController extends Controller
             }
         }
 
-        $seatCount = array_sum(array_map(fn($item) => count($item['seatKeys']), $items));
+        $seatCount = array_sum(array_map(fn($item) => count($item['seatKeys']), $items))
+            + array_sum(array_map(fn($row) => count($row['seat_keys']), $reservationRows));
         if ($seatCount + count($serviceLines) > 50) {
             return response()->json(['message' => 'Egyszerre legfeljebb 50 tétel adható el.'], 422);
         }
@@ -143,7 +151,24 @@ class PosController extends Controller
         }
 
         try {
-            $result = DB::transaction(function () use ($showtimes, $items, $serviceLines, $data, $request) {
+            $result = DB::transaction(function () use ($showtimes, $items, $reservationRows, $serviceLines, $data, $request) {
+                // A kosárba tett foglalások elsőként: zárolás és ellenőrzés, a részfizetésnél a kifizetett székek külön foglalásba kerülnek
+                $paidReservations = [];
+                foreach ($reservationRows as $row) {
+                    $reservation = Reservation::whereKey($row['reservation_id'])->lockForUpdate()->first();
+                    if (!$reservation) {
+                        throw ValidationException::withMessages(['reservations' => 'A foglalás már nem létezik.']);
+                    }
+                    $reservation->load('items', 'showtime.movie', 'showtime.auditorium');
+                    if ($error = $this->cartReservationError($reservation, $row['seat_keys'])) {
+                        throw ValidationException::withMessages(['reservations' => $error]);
+                    }
+
+                    $paidReservations[] = count($row['seat_keys']) < $reservation->items->count()
+                        ? $this->splitOffPaidSeats($reservation, $row['seat_keys'], $request)
+                        : $reservation;
+                }
+
                 $created = [];
                 foreach ($items as $item) {
                     $showtime = $showtimes[$item['showtime_id']];
@@ -166,9 +191,10 @@ class PosController extends Controller
                     $created[] = $reservation;
                 }
 
+                $toPay = array_merge($created, $paidReservations);
                 $payables = array_map(
                     fn(Reservation $r) => (int) $r->items()->get()->reject(fn($i) => $i->category === TicketCategory::EXPERIENCE_CARD)->sum('price_amount'),
-                    $created
+                    $toPay
                 );
                 $payable = array_sum($payables) + (int) array_sum(array_column($serviceLines, 'price'));
 
@@ -188,7 +214,7 @@ class PosController extends Controller
                     $splitter = new PaymentSplit($payments);
                 }
 
-                foreach ($created as $i => $reservation) {
+                foreach ($toPay as $i => $reservation) {
                     $parts = $splitter ? $splitter->allocate($payables[$i]) : null;
                     $method = $parts ? null : ($data['payment_method'] ?? null);
                     $this->markPaid($reservation, $method, $request, $parts ?: null);
@@ -201,7 +227,7 @@ class PosController extends Controller
                     $serviceTickets = $this->tickets->issueForServices($serviceLines, $method, $request->user(), $rest ?: null);
                 }
 
-                return ['reservations' => $created, 'serviceTickets' => $serviceTickets];
+                return ['reservations' => $toPay, 'serviceTickets' => $serviceTickets];
             });
         } catch (SeatUnavailableException $e) {
             return response()->json(['message' => $e->getMessage()], $e->status);
@@ -528,35 +554,7 @@ class PosController extends Controller
                     return ['message' => 'Az online fizetés alatt álló foglalás nem osztható.', 'status' => 409];
                 }
 
-                // A kifizetett székek külön (fizetett) foglalásba kerülnek, a többi az eredeti foglalásban marad
-                $paidReservation = Reservation::create([
-                    'showtime_id' => $locked->showtime_id,
-                    'customer_email' => $locked->customer_email,
-                    'customer_name' => $locked->customer_name,
-                    'customer_phone' => $locked->customer_phone,
-                    'customer_zip' => $locked->customer_zip,
-                    'status' => 'PENDING',
-                    'currency' => $locked->currency,
-                    'total_amount' => 0,
-                    'expires_at' => null,
-                ]);
-
-                $locked->items()->whereIn('seat_key', $paySeats)->update(['reservation_id' => $paidReservation->id]);
-                SeatLock::where('reservation_id', $locked->id)->whereIn('seat_key', $paySeats)->update(['reservation_id' => $paidReservation->id]);
-
-                $paidReservation->update(['total_amount' => (int) $paidReservation->items()->sum('price_amount')]);
-                $locked->update(['total_amount' => (int) $locked->items()->sum('price_amount')]);
-
-                ActivityLogger::log(
-                    'reservation.updated',
-                    sprintf('Részfizetés: #%d foglalásból %d szék kifizetve (új foglalás: #%d), %d szék foglalt marad', $locked->id, count($paySeats), $paidReservation->id, count($allSeats) - count($paySeats)),
-                    $locked,
-                    ['paid_seats' => $paySeats, 'paid_reservation_id' => $paidReservation->id, 'showtime_id' => $locked->showtime_id],
-                    $request->user(),
-                    "Foglalás #{$locked->id}"
-                );
-
-                $paidReservation->load('showtime.movie', 'showtime.auditorium');
+                $paidReservation = $this->splitOffPaidSeats($locked, $paySeats, $request);
 
                 return ['reservation' => $this->markPaid($paidReservation, $data['payment_method'] ?? null, $request, $data['payments'] ?? null)];
             });
@@ -569,6 +567,44 @@ class PosController extends Controller
         }
 
         return response()->json($this->payload($paid['reservation']));
+    }
+
+    /**
+     * Részfizetés: a kifizetett székek külön (fizetett) foglalásba kerülnek, a többi az eredeti foglalásban marad.
+     * Tranzakcióban hívandó, zárolt foglalásra.
+     */
+    private function splitOffPaidSeats(Reservation $locked, array $paySeats, Request $request): Reservation
+    {
+        $allSeats = $locked->items->pluck('seat_key')->all();
+
+        $paidReservation = Reservation::create([
+            'showtime_id' => $locked->showtime_id,
+            'customer_email' => $locked->customer_email,
+            'customer_name' => $locked->customer_name,
+            'customer_phone' => $locked->customer_phone,
+            'customer_zip' => $locked->customer_zip,
+            'status' => 'PENDING',
+            'currency' => $locked->currency,
+            'total_amount' => 0,
+            'expires_at' => null,
+        ]);
+
+        $locked->items()->whereIn('seat_key', $paySeats)->update(['reservation_id' => $paidReservation->id]);
+        SeatLock::where('reservation_id', $locked->id)->whereIn('seat_key', $paySeats)->update(['reservation_id' => $paidReservation->id]);
+
+        $paidReservation->update(['total_amount' => (int) $paidReservation->items()->sum('price_amount')]);
+        $locked->update(['total_amount' => (int) $locked->items()->sum('price_amount')]);
+
+        ActivityLogger::log(
+            'reservation.updated',
+            sprintf('Részfizetés: #%d foglalásból %d szék kifizetve (új foglalás: #%d), %d szék foglalt marad', $locked->id, count($paySeats), $paidReservation->id, count($allSeats) - count($paySeats)),
+            $locked,
+            ['paid_seats' => $paySeats, 'paid_reservation_id' => $paidReservation->id, 'showtime_id' => $locked->showtime_id],
+            $request->user(),
+            "Foglalás #{$locked->id}"
+        );
+
+        return $paidReservation->load('showtime.movie', 'showtime.auditorium');
     }
 
     public function reservationTickets(Reservation $reservation): JsonResponse
@@ -630,6 +666,35 @@ class PosController extends Controller
             'reservation' => $reservation,
             'tickets' => $reservation->tickets()->orderBy('id')->get(),
         ];
+    }
+
+    /**
+     * A kosárba tett foglalás fizethetőségének feltételei, ugyanazok, mint az egyedi kifizetésnél. Részfizetésnél
+     * csak a foglalás székei fizethetők, és az online fizetés alatt álló foglalás nem osztható.
+     */
+    private function cartReservationError(Reservation $reservation, array $seatKeys): ?string
+    {
+        $label = "A #{$reservation->id} foglalás";
+
+        if ($reservation->status !== 'PENDING') {
+            return "{$label} nem függő állapotú.";
+        }
+        if ($reservation->expires_at && $reservation->expires_at < now()) {
+            return "{$label} lejárt.";
+        }
+        if ($reservation->showtime && ($error = $this->salesClosedReason($reservation->showtime))) {
+            return "{$label}: {$error}";
+        }
+
+        $allSeats = $reservation->items->pluck('seat_key')->all();
+        if (array_diff($seatKeys, $allSeats)) {
+            return "{$label}: a kiválasztott szék nem tartozik a foglaláshoz.";
+        }
+        if (count($seatKeys) < count($allSeats) && $reservation->payment_provider === SimplePayService::PROVIDER) {
+            return "{$label}: az online fizetés alatt álló foglalás nem osztható.";
+        }
+
+        return null;
     }
 
     private function salesClosedReason(Showtime $showtime): ?string

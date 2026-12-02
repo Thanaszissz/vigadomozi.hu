@@ -706,6 +706,7 @@ export class AdminService {
   // Egy tranzakcióban több különböző előadásra szóló eladás (kosár)
   posSellMulti(payload: {
     items?: Array<{ showtime_id: number; seatKeys: string[]; seat_categories?: Record<string, TicketCategory> }>;
+    reservations?: Array<{ reservation_id: number; seat_keys: string[] }>;
     services?: Array<{ service_id: number; quantity: number }>;
     payment_method?: PaymentMethod;
     payments?: PaymentPart[];

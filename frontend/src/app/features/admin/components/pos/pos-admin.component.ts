@@ -19,6 +19,8 @@ interface CartSeat { key: string; price: number; category: TicketCategory }
 interface CartLine { showtimeId: number; title: string; startsAt: string; auditorium: string; seats: CartSeat[] }
 /** Egyéb szolgáltatás a kosárban (az árat a szerver az adatbázisból veszi, itt csak megjelenítésre szolgál). */
 interface ServiceCartLine { serviceId: number; name: string; price: number; quantity: number }
+/** Kosárba tett foglalás: a most kifizetendő székeivel (részfizetésnél a foglalás többi széke a foglalásban marad). */
+interface ReservationCartLine { reservationId: number; showtimeId: number; customerName: string; title: string; startsAt: string; auditorium: string; items: CartSeat[]; totalCount: number }
 
 @Component({
   selector: 'app-pos-admin',
@@ -44,6 +46,7 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
   selectedSeats: Seat[] = [];
   cart: CartLine[] = [];
   serviceCart: ServiceCartLine[] = [];
+  cartReservations: ReservationCartLine[] = [];
   readonly rowLabelOf = rowLabelOf;
   readonly seatNumberOf = seatNumberOf;
   readonly seatLabel = seatLabel;
@@ -149,40 +152,39 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     const lines: DisplayLine[] = [];
     const selectedKeys: string[] = [];
 
-    if (this.mode === 'reservations') {
-      for (const item of this.payItems) {
-        selectedKeys.push(item.seat_key);
-        lines.push({
-          label: seatPlaceLabel(item.seat_key),
-          tag: item.category && item.category !== 'standard' ? categoryLabel(item.category) : undefined,
-          price: Number(item.price_amount)
-        });
-      }
-    } else {
-      for (const line of this.cart) {
-        if (line.showtimeId === current?.id) selectedKeys.push(...line.seats.map(s => s.key));
-        for (const seat of line.seats) {
-          lines.push({
-            label: seatPlaceLabel(seat.key),
-            detail: `${line.title} · ${when(line.startsAt)}`,
-            tag: seat.category !== 'standard' ? categoryLabel(seat.category) : undefined,
-            price: seat.price
-          });
-        }
-      }
-      for (const seat of this.selectedSeats) {
-        selectedKeys.push(seat.key);
-        const category = this.categoryOf(seat);
+    for (const line of this.cart) {
+      if (line.showtimeId === current?.id) selectedKeys.push(...line.seats.map(s => s.key));
+      for (const seat of line.seats) {
         lines.push({
           label: seatPlaceLabel(seat.key),
-          detail: this.cart.length > 0 && current ? `${current.movie.title} · ${when(current.starts_at)}` : undefined,
-          tag: category !== 'standard' ? categoryLabel(category) : undefined,
-          price: this.effectivePrice(seat)
+          detail: `${line.title} · ${when(line.startsAt)}`,
+          tag: seat.category !== 'standard' ? categoryLabel(seat.category) : undefined,
+          price: seat.price
         });
       }
-      for (const service of this.serviceCart) {
-        lines.push({ label: service.name, detail: `${service.quantity} db`, price: service.quantity * service.price });
+    }
+    for (const line of this.cartReservations) {
+      if (line.showtimeId === current?.id) selectedKeys.push(...line.items.map(s => s.key));
+      for (const seat of line.items) {
+        lines.push({
+          label: seatPlaceLabel(seat.key),
+          detail: `${line.title} · ${when(line.startsAt)}`,
+          tag: seat.category !== 'standard' ? categoryLabel(seat.category) : undefined,
+          price: seat.price
+        });
       }
+    }
+    for (const seat of this.selectionSeats) {
+      selectedKeys.push(seat.key);
+      lines.push({
+        label: seatPlaceLabel(seat.key),
+        detail: this.cartHasItems && current ? `${current.movie.title} · ${when(current.starts_at)}` : undefined,
+        tag: seat.category !== 'standard' ? categoryLabel(seat.category) : undefined,
+        price: seat.price
+      });
+    }
+    for (const service of this.serviceCart) {
+      lines.push({ label: service.name, detail: `${service.quantity} db`, price: service.quantity * service.price });
     }
 
     const payable = this.payable;
@@ -477,7 +479,11 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     if (this.mode !== 'reservations') this.setMode('reservations');
     this.reservationQuery = '';
     this.reservationPage = Math.floor(index / this.reservationPageSize);
-    if (this.selectedReservation?.id !== id) this.selectReservation(this.pendingReservations[index]);
+    if (this.reservationInCart(this.pendingReservations[index].id)) {
+      this.heldNotice = `🛒 A(z) #${id} foglalás a kosárban van, a kosár fizetésével fizethető ki.`;
+    } else if (this.selectedReservation?.id !== id) {
+      this.selectReservation(this.pendingReservations[index]);
+    }
     this.error = null;
     setTimeout(() => document.querySelector('.reservation-card.active')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 100);
   }
@@ -627,29 +633,31 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     return !!this.showtime && this.cartKeysFor(this.showtime.id).includes(seat.key);
   }
 
+  /** A kosárban lévő jegyek: az előadásonkénti székek és a kosárba tett foglalások tételei együtt. */
+  get cartSeats(): CartSeat[] {
+    return [...this.cart.flatMap(l => l.seats), ...this.cartReservations.flatMap(l => l.items)];
+  }
+
   get cartSeatCount(): number {
-    return this.cart.reduce((sum, l) => sum + l.seats.length, 0);
+    return this.cartSeats.length;
+  }
+
+  get cartProgramCount(): number {
+    return new Set([...this.cart.map(l => l.showtimeId), ...this.cartReservations.map(l => l.showtimeId)]).size;
   }
 
   cartCountFor(showtimeId: number): number {
-    return this.cartKeysFor(showtimeId).length;
+    return this.cartKeysFor(showtimeId).length
+      + this.cartReservations.filter(l => l.showtimeId === showtimeId).reduce((sum, l) => sum + l.items.length, 0);
   }
 
-  /** Hány különböző előadásra szól a mostani eladás (a kosár és az éppen kijelölt székek együtt). */
+  /** Hány külön foglalás (így külön nyugta és számla) keletkezik a mostani eladásban. */
   get saleProgramCount(): number {
-    return this.saleItems().length;
-  }
-
-  cartLineTotal(line: CartLine): number {
-    return line.seats.reduce((sum, s) => sum + s.price, 0);
+    return this.saleItems().length + this.saleReservations().length;
   }
 
   private get cartTotal(): number {
-    return this.cart.reduce((sum, l) => sum + this.cartLineTotal(l), 0);
-  }
-
-  private get cartPayable(): number {
-    return this.cart.reduce((sum, l) => sum + l.seats.filter(s => s.category !== 'experience_card').reduce((a, s) => a + s.price, 0), 0);
+    return this.cartSeats.reduce((sum, s) => sum + s.price, 0);
   }
 
   // ---- Egyéb szolgáltatások a kosárban ----
@@ -663,7 +671,7 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   get cartHasItems(): boolean {
-    return this.cart.length > 0 || this.serviceCart.length > 0;
+    return this.cart.length > 0 || this.cartReservations.length > 0 || this.serviceCart.length > 0;
   }
 
   /** A kosár tételeinek száma (jegyek + szolgáltatás-nyugták) és összértéke, a fejléchez és a szolgáltatás-nézethez. */
@@ -696,7 +704,7 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
 
   openCartPayment(): void {
     this.area = 'cinema';
-    this.mode = 'seats';
+    this.setMode('seats');
   }
 
   /** A kiválasztott székek kosárba tétele: utána másik előadás is választható, és minden egyben fizethető. */
@@ -735,8 +743,39 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     this.error = null;
   }
 
+  /** A kijelölt foglalás (a kipipált székekkel) kosárba tétele: utána másik előadás és foglalás is választható, és minden egyben fizethető. */
+  addReservationToCart(): void {
+    const reservation = this.selectedReservation;
+    if (!this.showtime || !reservation || this.mode !== 'reservations' || this.editing || this.payItems.length === 0) return;
+
+    this.cartReservations = [...this.cartReservations, {
+      reservationId: reservation.id,
+      showtimeId: this.showtime.id,
+      customerName: reservation.customer_name || 'Névtelen',
+      title: this.showtime.movie.title,
+      startsAt: this.showtime.starts_at,
+      auditorium: this.showtime.auditorium.name,
+      items: this.selectionSeats,
+      totalCount: this.reservationItems.length
+    }];
+    this.selectedReservation = null;
+    this.payKeys = null;
+    this.error = null;
+    this.soldTickets = [];
+  }
+
+  removeCartReservation(line: ReservationCartLine): void {
+    this.cartReservations = this.cartReservations.filter(l => l !== line);
+    this.error = null;
+  }
+
+  reservationInCart(reservationId: number): boolean {
+    return this.cartReservations.some(l => l.reservationId === reservationId);
+  }
+
   clearCart(): void {
     this.cart = [];
+    this.cartReservations = [];
     this.serviceCart = [];
     this.error = null;
   }
@@ -764,6 +803,15 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     }
 
     return items;
+  }
+
+  /** A kosárba tett és a kijelölt foglalások a szervernek: a most kifizetendő székeikkel. */
+  private saleReservations(): Array<{ reservation_id: number; seat_keys: string[] }> {
+    const lines = this.cartReservations.map(l => ({ reservation_id: l.reservationId, seat_keys: l.items.map(s => s.key) }));
+    if (this.mode === 'reservations' && this.selectedReservation && this.payItems.length > 0) {
+      lines.push({ reservation_id: this.selectedReservation.id, seat_keys: this.payItems.map((i: any) => i.seat_key as string) });
+    }
+    return lines;
   }
 
   // ---- Foglalások ----
@@ -833,6 +881,8 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   selectReservation(reservation: any): void {
+    // A kosárba tett foglalás a kosárból vehető ki, innen nem jelölhető ki
+    if (this.reservationInCart(reservation.id)) return;
     this.selectedReservation = this.selectedReservation?.id === reservation.id ? null : reservation;
     this.payKeys = null;
     this.soldTickets = [];
@@ -1108,11 +1158,6 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     return this.mode === 'reservations' && !!this.selectedReservation && !this.editing && this.reservationItems.length > 1;
   }
 
-  /** A most kifizetendő jegyek száma. */
-  get payCountValue(): number {
-    return this.payItems.length;
-  }
-
   /** A most kifizetendő tételek: a pénztáros által kipipált jegyek (a többi foglalt marad). */
   get payItems(): any[] {
     const items = this.reservationItems;
@@ -1145,23 +1190,31 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
 
   // ---- Fizetés ----
 
-  get total(): number {
+  /** Az éppen kijelölt székek (székválasztásnál), illetve a kijelölt foglalás most kifizetendő tételei. */
+  get selectionSeats(): CartSeat[] {
     if (this.mode === 'reservations') {
-      return this.payItems.reduce((sum: number, i: any) => sum + Number(i.price_amount), 0);
+      return this.payItems.map((i: any) => ({ key: i.seat_key, price: Number(i.price_amount), category: i.category ?? 'standard' }));
     }
-    return this.selectedSeats.reduce((sum, seat) => sum + this.effectivePrice(seat), 0) + this.cartTotal + this.serviceCartTotal;
+    return this.selectedSeats.map(s => ({ key: s.key, price: this.effectivePrice(s), category: this.categoryOf(s) }));
+  }
+
+  /** A most fizetendő jegyek: a kosárban lévők és az éppen kijelöltek együtt. */
+  private get saleSeats(): CartSeat[] {
+    return [...this.selectionSeats, ...this.cartSeats];
+  }
+
+  /** Az élménykártyás jegyek értékét a kártya fedezi, azok nem fizetendők. */
+  private payableSum(seats: CartSeat[]): number {
+    return seats.filter(s => s.category !== 'experience_card').reduce((sum, s) => sum + s.price, 0);
+  }
+
+  get total(): number {
+    return this.saleSeats.reduce((sum, s) => sum + s.price, 0) + this.serviceCartTotal;
   }
 
   /** A fizetendő összeg: az élménykártyás jegyek értéke nem készpénzzel/kártyával fizetendő (a kártya fedezi). */
   get payable(): number {
-    if (this.mode === 'reservations') {
-      return this.payItems
-        .filter((i: any) => i.category !== 'experience_card')
-        .reduce((sum: number, i: any) => sum + Number(i.price_amount), 0);
-    }
-    return this.selectedSeats
-      .filter(seat => this.categoryOf(seat) !== 'experience_card')
-      .reduce((sum, seat) => sum + this.effectivePrice(seat), 0) + this.cartPayable + this.serviceCartTotal;
+    return this.payableSum(this.saleSeats) + this.serviceCartTotal;
   }
 
   get cardCoveredAmount(): number {
@@ -1169,7 +1222,8 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
   }
 
   get hasSelection(): boolean {
-    return this.mode === 'seats' ? this.selectedSeats.length > 0 || this.cartHasItems : !!this.selectedReservation;
+    if (this.cartHasItems) return true;
+    return this.mode === 'seats' ? this.selectedSeats.length > 0 : !!this.selectedReservation;
   }
 
   get change(): number | null {
@@ -1179,9 +1233,9 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
 
   get canConfirm(): boolean {
     if (!this.hasSelection || this.processing) return false;
-    if (this.mode === 'reservations' && this.payItems.length === 0) return false;
+    if (this.mode === 'reservations' && this.payItems.length === 0 && !this.cartHasItems) return false;
     // A kosaras (több tételes) eladás szerveroldali korlátja
-    if (this.mode === 'seats' && this.cartHasItems && this.cartItemCount + this.selectedSeats.length > 50) return false;
+    if (this.cartHasItems && this.saleSeats.length + this.serviceCartCount > 50) return false;
     // Ha nincs fizetendő összeg (csak Dolgozó jegy / Élménykártya), a fizetési mód nem kötelező
     if (this.payable > 0 && this.splitMode) {
       if (this.splitRemaining !== 0) return false;
@@ -1293,13 +1347,10 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
 
   get invoiceLineAmounts(): number[] {
     // A 0 Ft-os (Dolgozó jegy) és az élménykártyás jegyek nem kerülnek a számlára
-    const amounts = this.mode === 'reservations'
-      ? this.payItems
-          .filter((i: any) => i.category !== 'experience_card')
-          .map((i: any) => Math.round(Number(i.price_amount)))
-      : [...this.selectedSeats.map(s => Math.round(this.effectivePrice(s)) * (this.categoryOf(s) === 'experience_card' ? 0 : 1)),
-         ...this.cart.flatMap(l => l.seats.map(s => s.category === 'experience_card' ? 0 : Math.round(s.price)))];
-    return amounts.filter((a: number) => a > 0);
+    return this.saleSeats
+      .filter(s => s.category !== 'experience_card')
+      .map(s => Math.round(s.price))
+      .filter(a => a > 0);
   }
 
   /** A szerverrel azonos számítás: tételenként kerekített nettó és ÁFA. */
@@ -1391,8 +1442,22 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     });
   }
 
+  /** Részfizetésnél a foglalásban maradó (kifizetetlen) székek figyelmeztetése a sikeres eladás után. */
+  private leftoverNotice(): string | null {
+    const leftovers = this.cartReservations
+      .filter(l => l.items.length < l.totalCount)
+      .map(l => ({ id: l.reservationId, left: l.totalCount - l.items.length }));
+    if (this.mode === 'reservations' && this.selectedReservation && this.isPartialPayment) {
+      leftovers.push({ id: this.selectedReservation.id, left: this.reservationItems.length - this.payItems.length });
+    }
+    return leftovers.length > 0
+      ? leftovers.map(l => `📌 A(z) #${l.id} foglalásban még ${l.left} szék foglalt marad (kifizetetlen).`).join(' ')
+      : null;
+  }
+
   private executeSale(): void {
-    const multi = this.mode === 'seats' && this.cartHasItems;
+    // A kosár (jegyek, foglalások, szolgáltatások) és a kijelölés egy tranzakcióban fizethető ki; kosár nélkül a foglalás külön
+    const multi = this.cartHasItems;
     if (!this.canConfirm || (!multi && !this.showtime)) return;
 
     // 0 Ft-os eladásnál nincs fizetési mód választás: a nyugta készpénzesként kerül rögzítésre
@@ -1400,19 +1465,20 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     this.processing = true;
     this.error = null;
     const buyer = this.invoiceActive ? this.buyerPayload() : null;
-    const partial = this.isPartialPayment;
-    const remaining = this.reservationItems.length - this.payCountValue;
-    const reservationId = this.selectedReservation?.id;
+    const notice = this.leftoverNotice();
     const payments = this.splitMode && this.payable > 0 ? this.splitParts : undefined;
     const paymentPart = payments ? { payments } : { payment_method: method };
     const displaySnapshot = this.buildDisplayState();
     let request$: Observable<{ reservation: any | null; reservations?: any[]; tickets: Ticket[] }>;
-    if (this.mode === 'reservations' && this.selectedReservation) {
+    if (this.mode === 'reservations' && this.selectedReservation && !multi) {
+      const partial = this.isPartialPayment;
       request$ = this.admin.posPayReservation(this.selectedReservation.id, payments ? null : method, partial ? this.payItems.map((i: any) => i.seat_key) : undefined, payments);
     } else if (multi) {
       const items = this.saleItems();
+      const reservations = this.saleReservations();
       request$ = this.admin.posSellMulti({
         items: items.length > 0 ? items : undefined,
+        reservations: reservations.length > 0 ? reservations : undefined,
         services: this.serviceCart.length > 0 ? this.serviceCart.map(l => ({ service_id: l.serviceId, quantity: l.quantity })) : undefined,
         ...paymentPart,
         customer_name: this.customerName.trim() || undefined
@@ -1447,6 +1513,7 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
         this.seatCategories = {};
         this.cart = [];
         this.serviceCart = [];
+        this.cartReservations = [];
         this.selectedReservation = null;
         this.payKeys = null;
         this.customerName = '';
@@ -1456,7 +1523,7 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
         this.invoiceError = null;
         this.pendingInvoice = null;
         this.resetPayment();
-        this.heldNotice = partial ? `📌 A(z) #${reservationId} foglalásban még ${remaining} szék foglalt marad (kifizetetlen).` : null;
+        this.heldNotice = notice;
         this.refresh();
         if (buyer) {
           const ids = (response.reservations?.length ? response.reservations : [response.reservation]).filter(Boolean).map((r: any) => r.id);
