@@ -367,6 +367,7 @@ export class SeatSelectComponent implements OnInit, OnDestroy {
 
     this.apiService.holdSeats(this.showtimeId, this.email, this.name, this.phone, seatKeys, this.zip.trim(), this.website).subscribe({
       next: (response) => {
+        this.analytics.reservation(response.reservation, this.showtime);
         this.router.navigate(['/hold-summary', response.reservation.id]);
       },
       error: (err) => {

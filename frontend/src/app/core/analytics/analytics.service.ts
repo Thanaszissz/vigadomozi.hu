@@ -154,6 +154,28 @@ export class AnalyticsService {
     this.push({ event: 'purchase', event_id: `purchase-${data.transaction_id}`, ecommerce });
   }
 
+  /** Fizetés nélküli foglalás (helyfoglalás): a vásárlással azonos szerkezet, személyes adat nélkül. */
+  reservation(reservation: Reservation, showtime: ShowtimeLike | null): void {
+    const base = showtime ?? (reservation.showtime as unknown as ShowtimeLike | undefined);
+    if (!base || !reservation.items?.length) return;
+
+    const seats = reservation.items.map(i => ({ section: '', price: Number(i.price_amount), label: '' }));
+    const items = this.seatItems(base, seats).map(({ item_id, item_name, price, quantity }) => ({ item_id, item_name, price, quantity }));
+    const total = Number(reservation.total_amount);
+
+    this.push({ ecommerce: null });
+    this.push({
+      event: 'reservation',
+      event_id: `reservation-${reservation.id}`,
+      ecommerce: {
+        transaction_id: String(reservation.id),
+        value: total > 0 ? total : items.reduce((sum, item) => sum + item.price * (item.quantity ?? 1), 0),
+        currency: 'HUF',
+        items
+      }
+    });
+  }
+
   // ------------------------------------------------------------ tételek
 
   /** Egy előadás-időpont jegysora (listákhoz és adatlaphoz; a pontos ár a helyválasztáskor derül ki, addig a program jegyára, ha van). */
