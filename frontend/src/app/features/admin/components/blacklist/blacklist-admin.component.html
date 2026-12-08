@@ -1,0 +1,84 @@
+<div class="admin-container">
+  <div class="header">
+    <h1>⛔ Fekete lista</h1>
+    <div class="header-actions">
+      <button (click)="goBack()" class="btn-back">← Vissza</button>
+    </div>
+  </div>
+
+  <p class="intro">
+    Azok a nézők, akik a lefoglalt jegyet nem fizették ki és nem vették át az előadás kezdetéig. A vásárlót az e-mail címe azonosítja.
+    Aki <b>{{ threshold }}-nál többször</b> nem vette át a foglalt jegyet, <b>notórius jegy át nem vevő</b>: teltház esetén a jegypénztáros
+    dönthet úgy, hogy a foglalását felszabadítja, és a székeket eladja.
+  </p>
+
+  <div *ngIf="successMessage" class="success-message">{{ successMessage }}</div>
+  <div *ngIf="error" class="error-message">{{ error }}</div>
+
+  <div class="toolbar">
+    <input type="search" [(ngModel)]="search" placeholder="Keresés névre, e-mail címre, telefonszámra..." class="form-control">
+    <label class="only-notorious">
+      <input type="checkbox" [(ngModel)]="onlyNotorious"> Csak a notóriusok ({{ notoriousCount }})
+    </label>
+  </div>
+
+  <div *ngIf="loading && customers.length === 0" class="loading">⏳ Betöltés...</div>
+
+  <div *ngIf="filtered.length > 0" class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Név</th>
+          <th>E-mail cím</th>
+          <th>Telefonszám</th>
+          <th class="num">Át nem vett</th>
+          <th>Utolsó</th>
+          <th>Státusz</th>
+          <th>Műveletek</th>
+        </tr>
+      </thead>
+      <tbody>
+        <ng-container *ngFor="let c of filtered">
+          <tr [class.notorious]="c.notorious">
+            <td>{{ c.name || '—' }}</td>
+            <td>{{ c.email }}</td>
+            <td>{{ c.phone || '—' }}</td>
+            <td class="num"><b>{{ c.count }}</b></td>
+            <td>{{ c.last_at | date: 'yyyy.MM.dd.' }}</td>
+            <td>
+              <span class="badge notorious" *ngIf="c.notorious">Notórius jegy át nem vevő</span>
+              <span class="badge" *ngIf="!c.notorious">Figyelmeztetés</span>
+            </td>
+            <td class="actions">
+              <button (click)="toggle(c)" class="btn-details">{{ expanded.has(c.email) ? '▲ Bezár' : '▼ Foglalások' }}</button>
+              <button (click)="remove(c)" class="btn-delete">Törlés a listáról</button>
+            </td>
+          </tr>
+          <tr *ngIf="expanded.has(c.email)" class="details">
+            <td colspan="7">
+              <table class="incidents">
+                <thead>
+                  <tr><th>Foglalás</th><th>Előadás</th><th>Időpont</th><th class="num">Jegy</th><th class="num">Érték</th><th></th></tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let i of c.incidents">
+                    <td>#{{ i.reservation_id }}</td>
+                    <td>{{ i.program_title || '—' }}</td>
+                    <td>{{ i.showtime_starts_at | date: 'yyyy.MM.dd. HH:mm' }}</td>
+                    <td class="num">{{ i.seat_count }}</td>
+                    <td class="num">{{ i.amount | number: '1.0-0' }} Ft</td>
+                    <td><button (click)="dismiss(c, i)" class="btn-details">Visszavonás</button></td>
+                  </tr>
+                </tbody>
+              </table>
+            </td>
+          </tr>
+        </ng-container>
+      </tbody>
+    </table>
+  </div>
+
+  <div *ngIf="!loading && filtered.length === 0" class="empty-state">
+    <p>📭 {{ customers.length === 0 ? 'A fekete lista jelenleg üres.' : 'Nincs találat.' }}</p>
+  </div>
+</div>

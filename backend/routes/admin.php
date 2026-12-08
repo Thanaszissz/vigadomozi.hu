@@ -27,6 +27,7 @@ use App\Http\Controllers\Admin\TestModeController;
 use App\Http\Controllers\Admin\MaintenanceController;
 use App\Http\Controllers\Admin\AnalyticsSettingsController;
 use App\Http\Controllers\Admin\CatalogResetController;
+use App\Http\Controllers\Admin\NoShowController;
 
 // A jogosultságokat a szerepkörök adják (App\Support\Roles); minden csoport a megfelelő jogot követeli meg.
 
@@ -39,6 +40,13 @@ Route::middleware('permission:users.manage')->group(function () {
 // Vásárlók (vezető, adminisztrátor)
 Route::middleware('permission:customers.manage')->group(function () {
     Route::apiResource('customers', CustomerAdminController::class);
+});
+
+// Fekete lista: a lefoglalt jegyet át nem vevő nézők (vezető, adminisztrátor)
+Route::middleware('permission:blacklist.manage')->group(function () {
+    Route::get('blacklist', [NoShowController::class, 'index']);
+    Route::post('blacklist/incidents/{incident}/dismiss', [NoShowController::class, 'dismiss'])->whereNumber('incident');
+    Route::post('blacklist/remove', [NoShowController::class, 'remove']);
 });
 
 // Program: filmek, színházi előadások, előadások, termek (vezető, adminisztrátor)

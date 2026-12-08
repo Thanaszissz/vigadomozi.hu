@@ -139,7 +139,11 @@
         <div *ngIf="reservationQuery && filteredReservations.length > 0" class="muted">{{ filteredReservations.length }} találat / {{ pendingReservations.length }} foglalás</div>
         <button *ngFor="let r of pagedReservations; trackBy: trackReservation" type="button" class="reservation-card"
                 [class.active]="selectedReservation?.id === r.id" [disabled]="reservationInCart(r.id)" (click)="selectReservation(r)">
-          <span class="r-name">{{ r.customer_name || 'Névtelen' }}<small class="r-cart" *ngIf="reservationInCart(r.id)">🛒 a kosárban</small></span>
+          <span class="r-name">{{ r.customer_name || 'Névtelen' }}<small class="r-cart" *ngIf="reservationInCart(r.id)">🛒 a kosárban</small>
+            <small class="r-flag" [class.notorious]="r.no_show_notorious" *ngIf="r.no_show_count > 0" [title]="'Korábban ' + r.no_show_count + ' foglalt jegyet nem vett át'">
+              {{ r.no_show_notorious ? '⛔ Notórius át nem vevő' : '⚠️ Nem vett át jegyet' }} ({{ r.no_show_count }}×)
+            </small>
+          </span>
           <span class="r-phone">{{ r.customer_phone || '—' }}</span>
           <span class="r-seats">
             <span class="chip" *ngFor="let i of r.items">{{ seatLabel(i.seat_key) }}</span>
@@ -337,6 +341,13 @@
         </div>
         <div class="total payable" *ngIf="!editing && cardCoveredAmount > 0">
           <span>Fizetendő</span><b>{{ payable | number:'1.0-0' }} Ft</b>
+        </div>
+
+        <div *ngIf="mode === 'reservations' && selectedReservation && !editing && selectedReservation.no_show_count > 0" class="no-show-note" [class.notorious]="selectedReservation.no_show_notorious">
+          <b>{{ selectedReservation.no_show_notorious ? '⛔ Notórius jegy át nem vevő' : '⚠️ Korábban nem vett át jegyet' }}</b>
+          – {{ selectedReservation.no_show_count }} korábbi foglalt jegyét nem vette át.
+          <ng-container *ngIf="selectedReservation.no_show_notorious && showtimeSoldOut">Az előadás teltházas: a pénztáros dönthet úgy, hogy a foglalást a 🗑️ Törlés gombbal felszabadítja, és a székeket eladja.</ng-container>
+          <ng-container *ngIf="selectedReservation.no_show_notorious && !showtimeSoldOut">Teltház esetén a foglalást a 🗑️ Törlés gombbal felszabadíthatja, és a székeket eladhatja.</ng-container>
         </div>
 
         <div *ngIf="mode === 'reservations' && selectedReservation && !editing" class="res-actions">

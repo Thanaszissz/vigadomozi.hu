@@ -67,6 +67,8 @@ class ActivityLogger
         'customer.created' => ['customer', 'Vásárló felvétele'],
         'customer.updated' => ['customer', 'Vásárló módosítása'],
         'customer.deleted' => ['customer', 'Vásárló törlése'],
+        'blacklist.incident_dismissed' => ['customer', 'Fekete lista: át nem vett foglalás visszavonása'],
+        'blacklist.removed' => ['customer', 'Fekete lista: vásárló törlése a listáról'],
 
         'invoice.issued' => ['invoice', 'Számla kiállítva'],
         'invoice.failed' => ['invoice', 'Számla kiállítása sikertelen'],

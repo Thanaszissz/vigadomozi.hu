@@ -28,6 +28,7 @@ final class Roles
         'reports.view' => 'Riportok és foglalás-exportok',
         'email.manage' => 'E-mail sablonok szerkesztése',
         'customers.manage' => 'Vásárlók (név, e-mail, telefonszám) kezelése',
+        'blacklist.manage' => 'Fekete lista (át nem vett foglalások) megtekintése és kezelése',
         'settings.manage' => 'Beállítások (jegyszámozás, programadatok törlése, biztonsági mentés és visszatöltés)',
         'users.manage' => 'Felhasználók és szerepkörök kezelése',
         'activity.view' => 'Tevékenységnapló megtekintése',
@@ -35,7 +36,7 @@ final class Roles
 
     private const CASHIER_PERMISSIONS = ['pos.sell', 'tickets.void', 'reservations.manage', 'daily_close.view'];
 
-    private const MANAGER_EXTRA = ['daily_close.all', 'catalog.manage', 'tickets.archive', 'reports.view', 'email.manage', 'customers.manage'];
+    private const MANAGER_EXTRA = ['daily_close.all', 'catalog.manage', 'tickets.archive', 'reports.view', 'email.manage', 'customers.manage', 'blacklist.manage'];
 
     /** @return array<int,string> */
     public static function all(): array

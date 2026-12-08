@@ -9,6 +9,7 @@ use App\Models\Showtime;
 use App\Services\ActivityLogger;
 use App\Models\SeatLock;
 use App\Services\SeatClaimService;
+use App\Services\NoShowService;
 use App\Services\SimplePayService;
 use App\Services\TicketService;
 use Illuminate\Http\Request;
@@ -16,17 +17,28 @@ use Illuminate\Support\Facades\DB;
 
 class ReservationAdminController extends Controller
 {
-    public function index(Showtime $showtime = null)
+    public function index(NoShowService $noShows, Showtime $showtime = null)
     {
+        // Az előadásuk után sem kifizetett foglalások bekerülnek a fekete listára (percenként legfeljebb egyszer fut)
+        $noShows->sync();
+
         $query = Reservation::query();
 
         if ($showtime) {
             $query->where('showtime_id', $showtime->id);
         }
 
-        return response()->json(
-            $query->with(['items', 'showtime.movie', 'showtime.auditorium'])->get()
-        );
+        $reservations = $query->with(['items', 'showtime.movie', 'showtime.auditorium'])->get();
+
+        // A pénztáros látja, ha a foglaló korábban már nem vett át lefoglalt jegyet (fekete lista)
+        $counts = $noShows->countsFor($reservations->pluck('customer_email')->all());
+        $reservations->each(function (Reservation $r) use ($counts) {
+            $count = $counts[mb_strtolower(trim((string) $r->customer_email))] ?? 0;
+            $r->setAttribute('no_show_count', $count);
+            $r->setAttribute('no_show_notorious', $count > NoShowService::NOTORIOUS_AFTER);
+        });
+
+        return response()->json($reservations);
     }
 
     public function grouped()

@@ -95,6 +95,12 @@
         <button (click)="navigateTo('/admin/customers')" class="btn-card">Vásárlók</button>
       </div>
 
+      <div class="dashboard-card" *ngIf="can('blacklist.manage')">
+        <h3>⛔ Fekete lista</h3>
+        <p>Azok a nézők, akik a lefoglalt jegyet nem vették át; notórius jegy át nem vevők jelölése</p>
+        <button (click)="navigateTo('/admin/blacklist')" class="btn-card">Fekete lista</button>
+      </div>
+
       <div class="dashboard-card" *ngIf="can('users.manage')">
         <h3>👥 Felhasználók</h3>
         <p>Felhasználók és szerepkörök (Pénztáros, Vezető, Adminisztrátor) kezelése</p>

@@ -1129,4 +1129,36 @@ export class AdminService {
   deleteCustomer(id: number): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/customers/${id}`);
   }
+
+  // Fekete lista (át nem vett foglalások)
+  getBlacklist(): Observable<{ notorious_after: number; customers: BlacklistCustomer[] }> {
+    return this.http.get<{ notorious_after: number; customers: BlacklistCustomer[] }>(`${this.apiUrl}/blacklist`);
+  }
+
+  dismissNoShow(incidentId: number): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(`${this.apiUrl}/blacklist/incidents/${incidentId}/dismiss`, {});
+  }
+
+  removeFromBlacklist(email: string): Observable<{ status: string; dismissed: number }> {
+    return this.http.post<{ status: string; dismissed: number }>(`${this.apiUrl}/blacklist/remove`, { email });
+  }
+}
+
+export interface BlacklistIncident {
+  id: number;
+  reservation_id: number;
+  program_title: string | null;
+  showtime_starts_at: string | null;
+  seat_count: number;
+  amount: number;
+}
+
+export interface BlacklistCustomer {
+  email: string;
+  name: string | null;
+  phone: string | null;
+  count: number;
+  notorious: boolean;
+  last_at: string | null;
+  incidents: BlacklistIncident[];
 }

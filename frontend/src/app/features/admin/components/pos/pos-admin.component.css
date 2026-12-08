@@ -300,6 +300,10 @@ h1 { margin: 0; color: #e8d5b7; }
 .reservation-card.active { border-color: #d4a574; background: #5c3d2e; }
 .reservation-card:disabled { opacity: 0.6; cursor: not-allowed; }
 .r-cart { margin-left: 8px; font-size: 12px; font-weight: 700; color: #f5c46b; }
+.r-flag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; background: rgba(245, 196, 107, 0.18); color: #f5c46b; }
+.r-flag.notorious { background: #b3261e; color: #fff; }
+.no-show-note { margin: 12px 0 0; padding: 10px 14px; border-radius: 10px; background: rgba(245, 196, 107, 0.14); border: 1px solid #f5c46b; color: #f5e3b3; font-size: 14px; line-height: 1.5; }
+.no-show-note.notorious { background: rgba(179, 38, 30, 0.22); border-color: #e0584f; color: #ffd9d5; }
 .r-name { font-weight: 700; }
 .r-phone { color: #a08060; font-size: 13px; }
 .r-total { font-weight: 800; color: #d4a574; }

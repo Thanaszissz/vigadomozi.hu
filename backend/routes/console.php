@@ -2,6 +2,7 @@
 
 use App\Services\BackupService;
 use App\Services\NavReceiptService;
+use App\Services\NoShowService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -24,3 +25,10 @@ Artisan::command('nav:run', function (NavReceiptService $nav) {
 })->purpose('Send the daily NAV receipt data report if it is due');
 
 Schedule::command('nav:run')->everyMinute()->withoutOverlapping();
+
+// Fekete lista: az előadásuk után sem kifizetett foglalások felvétele (a listák betöltésekor is lefut, ez a biztosíték)
+Artisan::command('blacklist:sync', function (NoShowService $noShows) {
+    $this->info($noShows->sync(true) . ' új át nem vett foglalás került a fekete listára.');
+})->purpose('Record reservations that were not picked up before the showtime');
+
+Schedule::command('blacklist:sync')->everyTenMinutes()->withoutOverlapping();

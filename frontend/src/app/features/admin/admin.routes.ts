@@ -10,6 +10,7 @@ import { ShowtimesAdminComponent } from './components/showtimes/showtimes-admin.
 import { AuditoriaAdminComponent } from './components/auditoria/auditoria-admin.component';
 import { UsersAdminComponent } from './components/users/users-admin.component';
 import { CustomersAdminComponent } from './components/customers/customers-admin.component';
+import { BlacklistAdminComponent } from './components/blacklist/blacklist-admin.component';
 import { PosAdminComponent } from './components/pos/pos-admin.component';
 import { PosDisplayComponent } from './components/pos/pos-display.component';
 import { TicketsAdminComponent } from './components/tickets/tickets-admin.component';
@@ -137,6 +138,12 @@ export const ADMIN_ROUTES: Routes = [
     component: CustomersAdminComponent,
     canActivate: [AuthGuard],
     data: { permission: 'customers.manage' }
+  },
+  {
+    path: 'blacklist',
+    component: BlacklistAdminComponent,
+    canActivate: [AuthGuard],
+    data: { permission: 'blacklist.manage' }
   },
   {
     path: '',

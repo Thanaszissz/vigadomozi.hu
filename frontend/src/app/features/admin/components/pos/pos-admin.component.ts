@@ -623,6 +623,22 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
     return undefined;
   }
 
+  /** Teltház: az előadásra egyetlen szabad, értékesíthető szék sincs (a notórius át nem vevő foglalása ilyenkor felszabadítható). */
+  get showtimeSoldOut(): boolean {
+    const rows = this.showtime?.seatMap?.seats;
+    if (!rows) return false;
+
+    let sellable = false;
+    for (const row of Object.values(rows)) {
+      for (const seat of Object.values(row)) {
+        if (!seat.bookable || seat.type === 'aisle') continue;
+        sellable = true;
+        if (seat.status === 'available') return false;
+      }
+    }
+    return sellable;
+  }
+
   // ---- Kosár (több előadás egy tranzakcióban) ----
 
   private cartKeysFor(showtimeId: number | undefined): string[] {
