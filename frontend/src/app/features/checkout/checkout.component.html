@@ -13,7 +13,8 @@
         <div class="checkout-hero">
           <div class="hero-icon">💳</div>
           <h1>Fizetés</h1>
-          <p class="hero-sub">Ellenőrizd a foglalásod adatait, majd fizess biztonságosan bankkártyával.</p>
+          <p class="hero-sub" *ngIf="reservation.status === 'PENDING' && !reservation.can_manage">Ellenőrizd a foglalásod adatait, majd fizess biztonságosan bankkártyával.</p>
+          <p class="hero-sub" *ngIf="reservation.status === 'PENDING' && reservation.can_manage">A foglalásodat fizetés nélkül rögzítettük. Itt bankkártyával kifizetheted (a jegyeket e-mailben elküldjük), vagy lemondhatod.</p>
           <div class="hold-timer" [class.urgent]="remainingSeconds !== null && remainingSeconds < 120" *ngIf="remaining">
             ⏱️ A helyek még <b>{{ remaining }}</b> percig vannak lefoglalva
           </div>
@@ -60,6 +61,13 @@
         </div>
 
         <div class="pay-box">
+          <div *ngIf="reservation.status === 'PAID'" class="status-box ok">✅ Ez a foglalás már ki van fizetve, a jegyeket elküldtük a megadott e-mail címre.</div>
+          <div *ngIf="reservation.status !== 'PENDING' && reservation.status !== 'PAID'" class="status-box">Ez a foglalás le lett mondva vagy lejárt, a székek felszabadultak. Új foglalást a műsorból indíthat.</div>
+
+          <ng-container *ngIf="reservation.status === 'PENDING'">
+          <div *ngIf="isFree" class="status-box">Ingyenes előadás: fizetni nem kell, a foglalás a helyszínen átvehető.</div>
+
+          <ng-container *ngIf="!isFree">
           <div *ngIf="paymentError" class="error-message">{{ paymentError }}</div>
 
           <app-simplepay-consent [(accepted)]="consentAccepted"></app-simplepay-consent>
@@ -68,14 +76,30 @@
             <span *ngIf="!isProcessingPayment">💳 Fizetés bankkártyával</span>
             <span *ngIf="isProcessingPayment">⏳ Átirányítás a fizetési oldalra...</span>
           </button>
+          </ng-container>
+
+          <div class="cancel-box" *ngIf="reservation.can_manage">
+            <div *ngIf="cancelError" class="error-message">{{ cancelError }}</div>
+            <button type="button" class="btn-cancel" *ngIf="!cancelConfirm" [disabled]="isProcessingPayment || isCancelling" (click)="cancelConfirm = true; cancelError = null">Foglalás lemondása</button>
+            <div class="cancel-confirm" *ngIf="cancelConfirm">
+              <p>Biztosan lemondja a foglalást? A székek felszabadulnak, a lemondás nem vonható vissza.</p>
+              <div class="cancel-actions">
+                <button type="button" class="btn-cancel danger" [disabled]="isCancelling" (click)="cancelReservation()">{{ isCancelling ? 'Lemondás...' : 'Igen, lemondom' }}</button>
+                <button type="button" class="btn-cancel" [disabled]="isCancelling" (click)="cancelConfirm = false">Mégsem</button>
+              </div>
+            </div>
+          </div>
+          </ng-container>
 
           <a [routerLink]="kiosk.homeLink" class="back-link">{{ kiosk.active ? '← Vissza a műsorhoz' : '← Vissza a filmekhez' }}</a>
 
+          <ng-container *ngIf="reservation.status === 'PENDING' && !isFree">
           <p class="payment-note"><span class="ico">🔒</span><span>A bankkártyás fizetés biztonságos fizetési oldalon történik (SimplePay). A kártyaadatokat az oldalunk nem látja és nem tárolja.<ng-container *ngIf="!kiosk.active"> A fizetés részleteiről a <a routerLink="/fizetesi-tajekoztato">Fizetési tájékoztatóban</a> és az <a routerLink="/adatkezelesi-tajekoztato">Adatkezelési tájékoztatóban</a> olvashat.</ng-container></span></p>
 
           <div class="simplepay-logo">
             <img src="assets/simplepay-logo.webp" alt="SimplePay" width="692" height="209" loading="lazy">
           </div>
+          </ng-container>
         </div>
       </div>
     </div>

@@ -107,6 +107,8 @@ export interface Reservation {
   items: ReservationItem[];
   showtime?: ShowtimeDetail;
   payment?: ReservationPayment | null;
+  /** A kezelő hivatkozás kulcsával a függő foglalás kifizethető és lemondható. */
+  can_manage?: boolean;
 }
 
 export interface ReservationPayment {
@@ -230,5 +232,10 @@ export class ApiService {
       `${API_URL}/reservations/${reservationId}/pay`,
       {}
     );
+  }
+
+  /** A vásárló lemondja a foglalását a visszaigazoló e-mailben kapott hivatkozás kulcsával. */
+  cancelReservation(reservationId: number, key: string): Observable<{ status: string }> {
+    return this.http.post<{ status: string }>(`${API_URL}/reservations/${reservationId}/cancel`, {}, { params: { k: key } });
   }
 }

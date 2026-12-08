@@ -56,7 +56,7 @@ class ReservationMailer
 
             [$subject, $html, $text] = $this->templates->compose(
                 $template->subject,
-                $template->body,
+                $this->bodyWithManageLink($key, $template->body),
                 $this->templates->variablesFor($reservation, $tickets)
             );
 
@@ -82,6 +82,19 @@ class ReservationMailer
                 subjectLabel: 'Foglalás #' . $reservation->id
             );
         }
+    }
+
+    /**
+     * A foglalás visszaigazolásába mindig kerül kezelő hivatkozás (fizetés / lemondás): ha a (módosított) sablonban nincs,
+     * a levél végére kerül.
+     */
+    private function bodyWithManageLink(string $key, string $body): string
+    {
+        if ($key === 'reservation_received' && !preg_match('/\{\{\s*foglalas_(gomb|link)\s*\}\}/i', $body)) {
+            return $body . "\n{{foglalas_gomb}}";
+        }
+
+        return $body;
     }
 
     /** @return array<int, array{name:string, data:string, mime:string}> */

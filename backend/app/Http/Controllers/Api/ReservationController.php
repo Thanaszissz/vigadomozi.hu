@@ -7,13 +7,16 @@ use App\Exceptions\SimplePayException;
 use App\Http\Controllers\Controller;
 use App\Models\Payment;
 use App\Models\Reservation;
+use App\Models\SeatLock;
 use App\Models\Ticket;
+use App\Services\ActivityLogger;
 use App\Services\AnalyticsSettings;
 use App\Services\SeatClaimService;
 use App\Services\TicketAccess;
 use App\Services\SimplePayService;
 use App\Services\StripeService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 
 class ReservationController extends Controller
@@ -31,6 +34,9 @@ class ReservationController extends Controller
         $data['customer_email'] = self::maskEmail($reservation->customer_email);
         $data['customer_phone'] = self::maskPhone($reservation->customer_phone);
         unset($data['payment_ref'], $data['handled_by_admin_id']);
+
+        // A kezelő hivatkozás kulcsával a függő foglalás kifizethető és lemondható
+        $data['can_manage'] = $reservation->status === 'PENDING' && TicketAccess::checkManage($reservation->id, $request->query('k'));
 
         // A SimplePay azonosítók (a fizetés utáni átirányításban kapott kulccsal) a vásárlónak megjeleníthetők
         if (TicketAccess::check($reservation->id, $request->query('k'))) {
@@ -146,6 +152,58 @@ class ReservationController extends Controller
             'payment_type' => 'bankkártya',
             'postal_code' => $config['send_postal_code'] ? (string) ($reservation->customer_zip ?? '') : '',
         ]);
+    }
+
+    /**
+     * A vásárló lemondja a (még ki nem fizetett) foglalását a visszaigazoló e-mailben kapott hivatkozás kulcsával:
+     * a foglalás lemondott lesz, a székek felszabadulnak. Kifizetett foglalás, illetve folyamatban lévő online fizetés
+     * esetén nem mondható le.
+     */
+    public function cancel(Reservation $reservation, Request $request)
+    {
+        if (!TicketAccess::checkManage($reservation->id, $request->query('k'))) {
+            return response()->json(['message' => 'A foglalás kezelésére szolgáló hivatkozás érvénytelen.'], 403);
+        }
+
+        $result = DB::transaction(function () use ($reservation) {
+            $locked = Reservation::whereKey($reservation->id)->lockForUpdate()->first();
+
+            if (!$locked || $locked->status !== 'PENDING') {
+                return ['message' => 'A foglalás már nem mondható le, mert ki van fizetve vagy korábban le lett mondva.', 'status' => 409];
+            }
+
+            $timeout = (int) (app(SimplePayService::class)->config()['timeout_minutes'] ?? 30) + 5;
+            $paymentInProgress = Payment::where('reservation_id', $locked->id)
+                ->where('provider', SimplePayService::PROVIDER)
+                ->where('status', 'INIT')
+                ->where('created_at', '>', now()->subMinutes($timeout))
+                ->exists();
+            if ($paymentInProgress) {
+                return ['message' => 'A foglalás online fizetése folyamatban van, ezért most nem mondható le. Kérjük, próbálja meg később.', 'status' => 409];
+            }
+
+            $seats = $locked->items()->pluck('seat_key')->all();
+
+            $locked->update(['status' => 'CANCELLED', 'expires_at' => null]);
+            SeatLock::where('reservation_id', $locked->id)->delete();
+
+            ActivityLogger::log(
+                'reservation.cancelled',
+                sprintf('Foglalás lemondva a vásárló által: #%d, %s, %d szék (%s)', $locked->id, $locked->customer_name ?? 'N/A', count($seats), implode(', ', $seats)),
+                $locked,
+                ['seats' => $seats, 'amount' => $locked->total_amount, 'showtime_id' => $locked->showtime_id, 'by' => 'customer'],
+                user: null,
+                subjectLabel: "Foglalás #{$locked->id}"
+            );
+
+            return ['ok' => true];
+        });
+
+        if (isset($result['message'])) {
+            return response()->json(['message' => $result['message']], $result['status']);
+        }
+
+        return response()->json(['status' => 'cancelled', 'reservation_id' => $reservation->id]);
     }
 
     public function pay(Reservation $reservation, Request $request)

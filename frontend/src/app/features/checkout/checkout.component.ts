@@ -26,6 +26,9 @@ export class CheckoutComponent implements OnInit, OnDestroy {
   isProcessing = false;
   isProcessingPayment = false;
   paymentError: string | null = null;
+  cancelConfirm = false;
+  isCancelling = false;
+  cancelError: string | null = null;
   paymentNotice: { title: string; text: string } | null = null;
   remaining = '';
   remainingSeconds: number | null = null;
@@ -113,6 +116,31 @@ export class CheckoutComponent implements OnInit, OnDestroy {
         this.error = 'Foglalás betöltése sikertelen.';
         console.error(err);
         this.loading = false;
+      },
+    });
+  }
+
+  /** Ingyenes előadás foglalása: online fizetés nincs, csak lemondható. */
+  get isFree(): boolean {
+    return !!this.reservation?.showtime?.movie?.is_free;
+  }
+
+  cancelReservation() {
+    if (!this.reservation || this.isCancelling) return;
+
+    this.isCancelling = true;
+    this.cancelError = null;
+
+    this.apiService.cancelReservation(this.reservation.id, this.accessKey).subscribe({
+      next: () => {
+        this.isCancelling = false;
+        this.cancelConfirm = false;
+        this.loadReservation();
+      },
+      error: (err) => {
+        this.isCancelling = false;
+        this.cancelConfirm = false;
+        this.cancelError = err?.error?.message || 'A lemondás most nem sikerült. Próbálja újra később.';
       },
     });
   }

@@ -320,6 +320,52 @@
 
 .back-link:hover { text-decoration: underline; }
 
+.status-box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(92, 61, 46, 0.08);
+  border: 1px solid rgba(139, 111, 71, 0.3);
+  color: #3d2817;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+.status-box.ok {
+  background: #e6f6ec;
+  border-color: #8fd1a6;
+  color: #14532d;
+}
+
+.cancel-box { margin-top: 18px; }
+
+.btn-cancel {
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(139, 111, 71, 0.55);
+  background: transparent;
+  color: #5c3d2e;
+  font-family: inherit;
+  font-weight: 700;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.btn-cancel:hover:not(:disabled) { background: rgba(92, 61, 46, 0.08); }
+.btn-cancel:disabled { cursor: wait; opacity: 0.6; }
+
+.btn-cancel.danger {
+  background: #b3261e;
+  border-color: #b3261e;
+  color: #fff;
+}
+
+.btn-cancel.danger:hover:not(:disabled) { background: #9c211a; }
+
+.cancel-confirm p { margin: 0 0 10px; color: #3d2817; font-weight: 600; line-height: 1.5; }
+
+.cancel-actions { display: flex; gap: 10px; }
+
 .payment-note {
   display: flex;
   gap: 10px;

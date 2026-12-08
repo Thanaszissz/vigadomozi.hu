@@ -35,6 +35,8 @@ class EmailTemplateService
         'rendelesszam' => 'A SimplePay rendelésszám (online fizetés esetén)',
         'simplepay_tranzakcio' => 'A SimplePay tranzakcióazonosító (online fizetés esetén)',
         'foglalas_tabla' => 'A foglalás adatai táblázatban (film, időpont, terem, székek, összeg; online fizetésnél a SimplePay azonosítók is)',
+        'foglalas_gomb' => 'Gomb a foglalás kezeléséhez: online fizetés vagy lemondás (a foglalás visszaigazolásában)',
+        'foglalas_link' => 'A foglalás kezelő oldalának címe (a gomb nélküli, sima hivatkozáshoz)',
         'jegyek' => 'A megvásárolt jegyek, jegyszámmal (a sikeres fizetés levelében)',
         'mozi_neve' => 'A mozi neve',
         'mozi_cim' => 'A mozi címe',
@@ -52,7 +54,8 @@ class EmailTemplateService
 <p>Kedves {{nev}}!</p>
 <p>Köszönjük a foglalását! Az alábbi székeket tartjuk Önnek:</p>
 {{foglalas_tabla}}
-<div style="background:#fbf3e4;border-left:4px solid #d4a574;border-radius:4px;padding:14px 18px;margin:0 0 20px;font-size:15px;line-height:1.55;color:#4a3a2a;"><b>A foglalás fizetés nélkül történt.</b> A jegyeket az előadás előtt a mozi pénztárában tudja kifizetni és átvenni. Kérjük, érkezzen legalább 15 perccel az előadás kezdete előtt.</div>
+<div style="background:#fbf3e4;border-left:4px solid #d4a574;border-radius:4px;padding:14px 18px;margin:0 0 20px;font-size:15px;line-height:1.55;color:#4a3a2a;"><b>A foglalás fizetés nélkül történt.</b> A jegyeket az előadás előtt a mozi pénztárában is kifizetheti és átveheti, vagy online, bankkártyával az alábbi gombra kattintva (ekkor a jegyeket e-mailben elküldjük Önnek). Ha mégsem tud eljönni, ugyanitt le is mondhatja a foglalást, hogy a székeket mások is megvehessék. Kérjük, érkezzen legalább 15 perccel az előadás kezdete előtt.</div>
+{{foglalas_gomb}}
 <p>Foglalás azonosítója: <b>{{foglalas_azonosito}}</b></p>
 <p>Kérdés esetén keressen minket: {{mozi_telefon}}, {{mozi_email}}</p>
 <p style="margin:24px 0 0;font-size:16px;line-height:1.6;color:#2b2018;">Üdvözlettel,<br><b>{{mozi_neve}}</b></p>
@@ -117,9 +120,31 @@ HTML,
         }
 
         $vars['foglalas_tabla'] = $this->reservationTable($vars);
+        $vars['foglalas_link'] = $this->manageUrl($reservation->id);
+        $vars['foglalas_gomb'] = $this->manageButton($vars['foglalas_link']);
         $vars['jegyek'] = new HtmlString($tickets ? $this->ticketCards($tickets) : '');
 
         return $vars;
+    }
+
+    /** A foglalás kezelő oldalának címe: a kitalálhatatlan kulcs a függő foglalás kifizetéséhez és lemondásához kell. */
+    public function manageUrl(int $reservationId): string
+    {
+        return app(SimplePayService::class)->frontendUrl() . '/checkout/' . $reservationId . '?k=' . TicketAccess::manageKey($reservationId);
+    }
+
+    private function manageButton(string $url): HtmlString
+    {
+        $href = e($url);
+
+        return new HtmlString(
+            '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 12px;"><tr>'
+            . '<td bgcolor="#3d2817" style="background:#3d2817;border-radius:8px;">'
+            . '<a href="' . $href . '" style="display:inline-block;padding:14px 26px;font-family:Arial,Helvetica,sans-serif;font-size:16px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:8px;">Foglalás megtekintése, fizetés vagy lemondás</a>'
+            . '</td></tr></table>'
+            . '<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:#6b5a48;">Ha a gomb nem működik, másolja be ezt a címet a böngészőbe:<br>'
+            . '<a href="' . $href . '" style="color:#9a5b1f;word-break:break-all;">' . $href . '</a></p>'
+        );
     }
 
     /** Minta adatok az előnézethez és a teszt e-mailhez. */
@@ -142,6 +167,8 @@ HTML,
         ] + self::CINEMA;
 
         $vars['foglalas_tabla'] = $this->reservationTable($vars);
+        $vars['foglalas_link'] = app(SimplePayService::class)->frontendUrl() . '/checkout/123?k=minta';
+        $vars['foglalas_gomb'] = $this->manageButton($vars['foglalas_link']);
 
         $sample = collect([['E', 5], ['E', 6]])->map(fn($s, $i) => [
             'ticket_number' => sprintf('2026-%06d', 101 + $i),

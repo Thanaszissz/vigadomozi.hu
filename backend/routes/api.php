@@ -44,6 +44,8 @@ Route::get('/reservations/{reservation}/tickets', [ReservationController::class,
     ->whereNumber('reservation')->middleware('throttle:30,1');
 Route::post('/reservations/{reservation}/pay', [ReservationController::class, 'pay'])
     ->whereNumber('reservation')->middleware([BlockDuringMaintenance::class, 'throttle:20,1']);
+Route::post('/reservations/{reservation}/cancel', [ReservationController::class, 'cancel'])
+    ->whereNumber('reservation')->middleware('throttle:20,1');
 Route::post('/reservations/{reservation}/analytics-purchase', [ReservationController::class, 'analyticsPurchase'])
     ->whereNumber('reservation')->middleware('throttle:30,1');
 

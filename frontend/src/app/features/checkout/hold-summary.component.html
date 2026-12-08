@@ -14,7 +14,7 @@
 
         <div class="success-message">
           <p>A foglalás sikeresen rögzítve!</p>
-          <p>Az admin felületen véglegesíthető a fizetés.</p>
+          <p>A visszaigazoló e-mailben található hivatkozással a foglalást később kifizetheti vagy lemondhatja.</p>
         </div>
 
         <div class="reservation-summary">
@@ -80,7 +80,8 @@
           <p><strong>📋 Fontos információk:</strong></p>
           <ul>
             <li *ngIf="!reservation.showtime?.movie?.is_free">A foglalás <strong>nincs lejárati idővel</strong> - amíg nem fizeti ki, a székek foglaltak maradnak</li>
-            <li *ngIf="!reservation.showtime?.movie?.is_free">A fizetést az <strong>admin felületen</strong> lehet véglegesíteni készpénzzel vagy kártyával</li>
+            <li *ngIf="!reservation.showtime?.movie?.is_free">A jegyeket a <strong>pénztárban</strong> is kifizetheti, vagy a visszaigazoló e-mailben kapott hivatkozással <strong>online, bankkártyával</strong> – ekkor a jegyeket e-mailben elküldjük</li>
+            <li>A foglalást az e-mailben kapott hivatkozással <strong>le is mondhatja</strong></li>
             <li>Visszaigazoló e-mailt küldtünk a megadott címre: <strong>{{ reservation.customer_email }}</strong></li>
             <li>Foglalási azonosító: <strong>#{{ reservation.id }}</strong></li>
           </ul>
