@@ -78,6 +78,12 @@ class NoShowBlacklistTest extends TestCase
 
     public function test_paid_cancelled_recent_walk_in_old_and_inactive_reservations_are_not_counted(): void
     {
+        $abandoned = $this->showtime();
+        $this->postJson("/api/showtimes/{$abandoned->id}/lock", [
+            'email' => 'kosar@example.com', 'name' => 'Kosár Elhagyó', 'phone' => '+36301234567', 'seatKeys' => ['A-05'],
+        ])->assertCreated();
+        $this->startedHoursAgo($abandoned);
+
         $showtime = $this->showtime();
         $this->hold($showtime, 'A-01')->update(['status' => 'PAID']);
         $this->hold($showtime, 'A-02')->update(['status' => 'CANCELLED']);

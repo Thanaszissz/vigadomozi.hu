@@ -1,0 +1,97 @@
+<section class="occupancy-section">
+  <div class="stats-head">
+    <h2>🎬 Lement előadások</h2>
+    <div class="export-actions" *ngIf="data && data.rows.length > 0">
+      <button type="button" class="btn-export" (click)="exportCsv()">📊 CSV export</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="period-tabs" role="tablist" aria-label="Időszak">
+      <button *ngFor="let p of periods" type="button" [class.active]="period === p.value" (click)="setPeriod(p.value)">{{ p.label }}</button>
+    </div>
+
+    <div class="period-nav">
+      <button type="button" class="nav-btn" (click)="shift(-1)" aria-label="Előző">‹</button>
+      <div class="period-label">{{ periodLabel }}</div>
+      <button type="button" class="nav-btn" (click)="shift(1)" aria-label="Következő">›</button>
+      <button type="button" class="today-btn" (click)="goToToday()">Ma</button>
+      <label class="jump">Ugrás dátumra
+        <app-date-input [ngModel]="anchor" (ngModelChange)="onAnchorChange($event)"></app-date-input>
+      </label>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="error-message">{{ error }}</div>
+  <div *ngIf="loading" class="loading">Riport betöltése...</div>
+
+  <div *ngIf="data && !loading">
+    <div class="summary-cards">
+      <div class="summary-card">
+        <div class="card-value">{{ data.summary.showtimes | number:'1.0-0' }}</div>
+        <div class="card-label">Lement előadás</div>
+      </div>
+      <div class="summary-card highlight">
+        <div class="card-value">{{ data.summary.sold | number:'1.0-0' }}</div>
+        <div class="card-label">Eladott jegy</div>
+      </div>
+      <div class="summary-card missed">
+        <div class="card-value">{{ data.summary.missed | number:'1.0-0' }}</div>
+        <div class="card-label">Foglalt, de át nem vett</div>
+      </div>
+      <div class="summary-card">
+        <div class="card-value">{{ data.summary.free | number:'1.0-0' }}</div>
+        <div class="card-label">Szabadon maradt hely</div>
+      </div>
+    </div>
+
+    <div *ngIf="data.rows.length === 0" class="empty-state">📭 Ebben az időszakban nem volt lement előadás.</div>
+
+    <div *ngIf="data.rows.length > 0" class="table-wrap">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>Időpont</th>
+            <th>Előadás</th>
+            <th>Terem</th>
+            <th class="num">Férőhely</th>
+            <th class="num">Eladott</th>
+            <th class="num">Foglalt, át nem vett</th>
+            <th class="num">Szabad</th>
+            <th>Kihasználtság</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of data.rows">
+            <td class="nowrap">{{ r.starts_at | date: 'yyyy.MM.dd. HH:mm' }}</td>
+            <td>{{ r.is_theater ? '🎭' : '🎬' }} {{ r.title || '—' }}</td>
+            <td>{{ r.auditorium || '—' }}</td>
+            <td class="num">{{ r.capacity | number:'1.0-0' }}</td>
+            <td class="num sold">{{ r.sold | number:'1.0-0' }}</td>
+            <td class="num" [class.missed]="r.missed > 0">{{ r.missed | number:'1.0-0' }}</td>
+            <td class="num">{{ r.free | number:'1.0-0' }}</td>
+            <td>
+              <div class="occ"><div class="occ-fill" [style.width.%]="r.occupancy"></div></div>
+              <small>{{ r.occupancy | number:'1.0-1' }}%</small>
+            </td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Összesen ({{ data.summary.showtimes }} előadás)</td>
+            <td class="num">{{ data.summary.capacity | number:'1.0-0' }}</td>
+            <td class="num sold">{{ data.summary.sold | number:'1.0-0' }}</td>
+            <td class="num" [class.missed]="data.summary.missed > 0">{{ data.summary.missed | number:'1.0-0' }}</td>
+            <td class="num">{{ data.summary.free | number:'1.0-0' }}</td>
+            <td>{{ data.summary.capacity > 0 ? ((data.summary.sold / data.summary.capacity) * 100 | number:'1.0-1') + '%' : '–' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <p class="note">
+      A külső jegyértékesítőnél vagy kizárólag a Vigadóban árult, valamint a nem aktív előadások nem szerepelnek.
+      A „foglalt, de át nem vett” a még ki nem fizetett, lejárat nélküli foglalások székei; a szabad hely a férőhelyből az eladott és az át nem vett jegyek levonása után marad.
+    </p>
+  </div>
+</section>

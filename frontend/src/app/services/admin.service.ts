@@ -683,6 +683,11 @@ export class AdminService {
     return this.http.get<any>(`${this.apiUrl}/reports/sales`, { params: { from, to, group } });
   }
 
+  /** Lement előadások: terem, eladott / át nem vett / szabad helyek a megadott nap, hét, hónap vagy év szerint. */
+  getShowtimeOccupancy(period: 'day' | 'week' | 'month' | 'year', date: string): Observable<ShowtimeOccupancyReport> {
+    return this.http.get<ShowtimeOccupancyReport>(`${this.apiUrl}/reports/showtimes`, { params: { period, date } });
+  }
+
   // Helyszíni jegyeladás
   getShowtimeReservations(showtimeId: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/showtimes/${showtimeId}/reservations`);
@@ -1162,3 +1167,25 @@ export interface BlacklistCustomer {
   last_at: string | null;
   incidents: BlacklistIncident[];
 }
+
+export interface ShowtimeOccupancyRow {
+  id: number;
+  starts_at: string;
+  title: string | null;
+  is_theater: boolean;
+  auditorium: string | null;
+  capacity: number;
+  sold: number;
+  missed: number;
+  free: number;
+  occupancy: number;
+}
+
+export interface ShowtimeOccupancyReport {
+  period: 'day' | 'week' | 'month' | 'year';
+  from: string;
+  to: string;
+  summary: { showtimes: number; capacity: number; sold: number; missed: number; free: number };
+  rows: ShowtimeOccupancyRow[];
+}
+

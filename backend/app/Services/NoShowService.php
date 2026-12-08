@@ -45,6 +45,8 @@ class NoShowService
 
         Reservation::query()
             ->where('status', 'PENDING')
+            // Csak a lejárat nélküli (tudatos, fizetés nélküli) foglalás számít: az elhagyott online fizetés lejárati idős
+            ->whereNull('expires_at')
             ->whereNotNull('customer_email')
             ->where('customer_email', '!=', self::WALK_IN_EMAIL)
             ->whereNotIn('id', NoShowIncident::query()->select('reservation_id'))
