@@ -24,10 +24,14 @@
   margin-top: auto;
   padding: 11px 14px;
   border-radius: 10px;
-  border: 1px dashed #c8955d;
-  background: rgba(200, 149, 93, 0.12);
-  color: #8b4513;
+  border: 1px dashed #e6bd89;
+  background: rgba(230, 189, 137, 0.12);
+  color: #ffd98f;
   font-weight: 800;
   font-size: 14px;
   text-align: center;
+}
+
+.description {
+  white-space: pre-line;
 }

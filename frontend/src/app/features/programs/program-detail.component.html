@@ -27,7 +27,7 @@
             <span *ngIf="show.duration_min" class="duration">⏱️ {{ show.duration_min }} perc</span>
             <span *ngIf="show.ticket_price" class="price-tag">🎟️ Jegyár: {{ show.ticket_price | number: '1.0-0' }} Ft</span>
           </div>
-          <p class="venue-notice" *ngIf="show.venue_sales_only">🎭 Jegyek kizárólag a Vigadóban kaphatóak!</p>
+          <p class="venue-notice" *ngIf="show.venue_sales_only">Jegyek kizárólag a Vigadóban kaphatóak!</p>
           <p class="description">{{ show.description }}</p>
 
           <div *ngIf="trailerEmbedUrl" class="trailer">
@@ -58,7 +58,7 @@
             <div class="showtime-auditorium">📍 {{ show.venue || showtime.auditorium.name }}</div>
             <div class="showtime-auditorium" *ngIf="show.ticket_price">🎟️ {{ show.ticket_price | number: '1.0-0' }} Ft / jegy</div>
             <a *ngIf="show.venue_sales_only; else bookable" class="venue-only">
-              🎭 Jegyértékesítés csak a Vigadóban!
+              Jegyértékesítés csak a Vigadóban!
             </a>
             <ng-template #bookable>
             <a *ngIf="showtime.is_external && showtime.external_url; else ownBooking" [href]="showtime.external_url" target="_blank" rel="noopener noreferrer" class="book-btn">
