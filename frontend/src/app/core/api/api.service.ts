@@ -38,6 +38,7 @@ export interface Movie {
   is_free?: boolean;
   purchase_only?: boolean;
   is_private?: boolean;
+  venue_sales_only?: boolean;
   created_at: string;
   updated_at: string;
 }

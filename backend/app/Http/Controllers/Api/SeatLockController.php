@@ -24,6 +24,10 @@ class SeatLockController extends Controller
     {
         abort_if($showtime->isPrivate(), 404);
 
+        if ($showtime->isVenueSalesOnly()) {
+            return $this->venueOnly();
+        }
+
         if ($showtime->is_external) {
             return $this->externalOnly($showtime);
         }
@@ -51,6 +55,10 @@ class SeatLockController extends Controller
     {
         abort_if($showtime->isPrivate(), 404);
 
+        if ($showtime->isVenueSalesOnly()) {
+            return $this->venueOnly();
+        }
+
         if ($showtime->is_external) {
             return $this->externalOnly($showtime);
         }
@@ -77,6 +85,11 @@ class SeatLockController extends Controller
     }
 
     /** Külső szolgáltatónál értékesített előadásra nálunk nem foglalható hely. */
+    private function venueOnly(): JsonResponse
+    {
+        return response()->json(['message' => 'Erre az előadásra a jegyeket csak a Vigadóban lehet megvásárolni.'], 422);
+    }
+
     private function externalOnly(Showtime $showtime): JsonResponse
     {
         return response()->json([

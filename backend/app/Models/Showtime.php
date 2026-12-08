@@ -100,6 +100,7 @@ class Showtime extends Model
                 'is_free' => (bool) $show->is_free,
                 'purchase_only' => (bool) $show->purchase_only,
                 'is_private' => (bool) $show->is_private,
+                'venue_sales_only' => (bool) $show->venue_sales_only,
                 'is_theater' => true,
             ];
         }
@@ -129,6 +130,12 @@ class Showtime extends Model
     public function isPrivate(): bool
     {
         return (bool) $this->program()?->is_private;
+    }
+
+    /** „Jegyértékesítés csak a Vigadóban”: az előadás jegyeit máshogy árulják, ezért online és a helyi pénztárban nem adható el. */
+    public function isVenueSalesOnly(): bool
+    {
+        return (bool) $this->theaterShow?->venue_sales_only;
     }
 
     public function auditorium()

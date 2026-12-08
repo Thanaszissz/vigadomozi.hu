@@ -21,6 +21,7 @@ class TheaterShow extends Model
         'is_free',
         'purchase_only',
         'is_private',
+        'venue_sales_only',
         'description',
         'poster_path',
         'trailer_youtube_url',
@@ -35,6 +36,7 @@ class TheaterShow extends Model
         'is_free' => 'boolean',
         'purchase_only' => 'boolean',
         'is_private' => 'boolean',
+        'venue_sales_only' => 'boolean',
     ];
 
     protected $appends = ['poster_url', 'duration_minutes'];

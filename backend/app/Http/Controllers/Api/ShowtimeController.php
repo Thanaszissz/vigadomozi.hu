@@ -46,8 +46,8 @@ class ShowtimeController extends Controller
     {
         abort_if($showtime->isPrivate() && !ProgramSales::canSeePrivate($request), 404);
 
-        // Külső jegyértékesítőnél nincs nézőtér: az oldal a megadott címre irányít
-        if ($showtime->is_external) {
+        // Külső jegyértékesítőnél, illetve a csak a Vigadóban árult előadásoknál nincs nézőtér
+        if ($showtime->is_external || $showtime->isVenueSalesOnly()) {
             return response()->json([
                 'showtime' => $showtime->load(['movie', 'auditorium:id,name']),
                 'seatMap' => null,

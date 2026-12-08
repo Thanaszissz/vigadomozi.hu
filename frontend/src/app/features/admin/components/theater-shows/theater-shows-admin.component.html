@@ -169,6 +169,11 @@
                     <span>Zártkörű előadás</span>
                   </label>
                   <small class="hint">A publikus oldalon (listában, keresőben, műsorban) nem jelenik meg, csak a Helyszíni jegyeladásban érhető el.</small>
+                  <label class="flag-option">
+                    <input type="checkbox" [(ngModel)]="editingShow.venue_sales_only" name="venue_sales_only">
+                    <span>Jegyértékesítés csak a Vigadóban!</span>
+                  </label>
+                  <small class="hint">Az időpont látszik a publikus oldalon, de a székválasztó nem érhető el, és a Helyszíni jegyeladásban (pénztár) sem jelenik meg, mert a jegyeket más formában árulják.</small>
                 </div>
 
                 <div class="form-group span-2">

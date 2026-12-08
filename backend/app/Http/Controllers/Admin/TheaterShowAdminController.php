@@ -28,6 +28,7 @@ class TheaterShowAdminController extends Controller
 
         $data = $request->validate([
             ...ProgramSales::RULES,
+            'venue_sales_only' => ['nullable', 'boolean'],
             'title' => ['required', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'poster_path' => ['nullable', 'string'],
@@ -61,6 +62,7 @@ class TheaterShowAdminController extends Controller
 
         $data = $request->validate([
             ...ProgramSales::RULES,
+            'venue_sales_only' => ['nullable', 'boolean'],
             'title' => ['sometimes', 'string', 'max:255'],
             'description' => ['sometimes', 'string'],
             'poster_path' => ['sometimes', 'string'],

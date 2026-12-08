@@ -410,6 +410,7 @@ class PosController extends Controller
             ->whereHas('showtime', fn($q) => $q
                 ->where('status', 'active')
                 ->where('is_external', false)
+                ->whereDoesntHave('theaterShow', fn($t) => $t->where('venue_sales_only', true))
                 ->where('starts_at', '>=', now()->subMinutes(self::SALES_GRACE_MINUTES)))
             ->with(['items', 'showtime.movie'])
             ->orderByRaw('id = ? desc', [(int) $digits])
@@ -699,6 +700,10 @@ class PosController extends Controller
 
     private function salesClosedReason(Showtime $showtime): ?string
     {
+        if ($showtime->isVenueSalesOnly()) {
+            return 'Erre az előadásra a jegyeket csak a Vigadóban árulják, a pénztárban nem adható el.';
+        }
+
         if ($showtime->is_external) {
             return 'Erre az előadásra a jegyeket külső szolgáltató értékesíti, a pénztárban nem adható el.';
         }

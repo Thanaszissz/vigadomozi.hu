@@ -8,3 +8,26 @@
 .meta-info {
   flex-wrap: wrap;
 }
+
+.venue-notice {
+  margin: 12px 0;
+  padding: 12px 16px;
+  border-radius: 10px;
+  border: 1px solid #c8955d;
+  background: rgba(200, 149, 93, 0.15);
+  color: #8b4513;
+  font-weight: 800;
+  font-size: 16px;
+}
+
+.venue-only {
+  margin-top: auto;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px dashed #c8955d;
+  background: rgba(200, 149, 93, 0.12);
+  color: #8b4513;
+  font-weight: 800;
+  font-size: 14px;
+  text-align: center;
+}

@@ -352,7 +352,7 @@ export class KioskComponent implements OnInit, OnDestroy {
     const map = new Map<string, KioskProgram>();
 
     const upcoming = showtimes
-      .filter(st => !st.is_external && (!st.status || st.status === 'active') && !!st.movie && new Date(st.starts_at).getTime() > now)
+      .filter(st => !st.is_external && !st.movie?.venue_sales_only && (!st.status || st.status === 'active') && !!st.movie && new Date(st.starts_at).getTime() > now)
       .sort((a, b) => new Date(a.starts_at).getTime() - new Date(b.starts_at).getTime());
 
     for (const st of upcoming) {

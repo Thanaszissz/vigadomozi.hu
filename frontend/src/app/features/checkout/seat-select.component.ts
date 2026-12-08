@@ -92,6 +92,11 @@ export class SeatSelectComponent implements OnInit, OnDestroy {
           window.location.replace(data.external_url);
           return;
         }
+        // A csak a Vigadóban árult előadásnak nincs online székválasztója: vissza az előadás oldalára
+        if (data.movie?.venue_sales_only) {
+          this.router.navigate(['/programs', data.movie.id], { replaceUrl: true });
+          return;
+        }
         if (silent && this.isProcessing) return;
 
         this.showtime = data;

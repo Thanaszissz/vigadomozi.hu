@@ -66,6 +66,7 @@ export interface TheaterShow {
   is_free?: boolean;
   purchase_only?: boolean;
   is_private?: boolean;
+  venue_sales_only?: boolean;
   badges?: string[] | null;
   description: string;
   duration_minutes: number;
