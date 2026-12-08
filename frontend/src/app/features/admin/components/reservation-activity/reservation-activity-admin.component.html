@@ -1,0 +1,84 @@
+<section class="activity-section">
+  <div class="stats-head">
+    <h2>📌 Foglalások és kifizetések</h2>
+    <div class="export-actions" *ngIf="data">
+      <button type="button" class="btn-export" (click)="exportCsv()">📊 CSV export</button>
+    </div>
+  </div>
+
+  <div class="filters">
+    <div class="period-tabs" role="tablist" aria-label="Időszak">
+      <button *ngFor="let p of periods" type="button" [class.active]="period === p.value" (click)="setPeriod(p.value)">{{ p.label }}</button>
+    </div>
+
+    <div class="period-nav">
+      <button type="button" class="nav-btn" (click)="shift(-1)" aria-label="Előző">‹</button>
+      <div class="period-label">{{ periodLabel }}</div>
+      <button type="button" class="nav-btn" (click)="shift(1)" aria-label="Következő">›</button>
+      <button type="button" class="today-btn" (click)="goToToday()">Ma</button>
+      <label class="jump">Ugrás dátumra
+        <app-date-input [ngModel]="anchor" (ngModelChange)="onAnchorChange($event)"></app-date-input>
+      </label>
+    </div>
+  </div>
+
+  <div *ngIf="error" class="error-message">{{ error }}</div>
+  <div *ngIf="loading" class="loading">Riport betöltése...</div>
+
+  <div *ngIf="data && !loading">
+    <div class="summary-cards">
+      <div class="summary-card booked">
+        <div class="card-value">{{ data.summary.booked_tickets | number:'1.0-0' }}</div>
+        <div class="card-label">Foglalt jegy</div>
+        <small>{{ data.summary.booked_reservations | number:'1.0-0' }} foglalásban</small>
+      </div>
+      <div class="summary-card highlight">
+        <div class="card-value">{{ data.summary.paid_from_holds | number:'1.0-0' }}</div>
+        <div class="card-label">Foglalásból kifizetett jegy</div>
+      </div>
+      <div class="summary-card">
+        <div class="card-value">{{ data.summary.paid_total | number:'1.0-0' }}</div>
+        <div class="card-label">Összes kifizetett jegy</div>
+        <small>foglalással és anélkül</small>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table class="report-table">
+        <thead>
+          <tr>
+            <th>{{ data.group === 'month' ? 'Hónap' : 'Nap' }}</th>
+            <th class="num">Foglalás (db)</th>
+            <th class="num">Foglalt jegy</th>
+            <th class="num">Foglalásból kifizetett jegy</th>
+            <th class="num">Összes kifizetett jegy</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of data.rows" [class.empty]="!r.booked_tickets && !r.paid_total">
+            <td class="nowrap">{{ rowLabel(r.key) }}</td>
+            <td class="num">{{ r.booked_reservations | number:'1.0-0' }}</td>
+            <td class="num booked">{{ r.booked_tickets | number:'1.0-0' }}</td>
+            <td class="num paid">{{ r.paid_from_holds | number:'1.0-0' }}</td>
+            <td class="num paid">{{ r.paid_total | number:'1.0-0' }}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td>Összesen</td>
+            <td class="num">{{ data.summary.booked_reservations | number:'1.0-0' }}</td>
+            <td class="num booked">{{ data.summary.booked_tickets | number:'1.0-0' }}</td>
+            <td class="num paid">{{ data.summary.paid_from_holds | number:'1.0-0' }}</td>
+            <td class="num paid">{{ data.summary.paid_total | number:'1.0-0' }}</td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
+
+    <p class="note">
+      A <b>foglalt jegy</b> a fizetés nélküli foglalások székei a foglalás rögzítésének napján (a közvetlen vásárlás és az online kosár nem foglalás).
+      A <b>kifizetett jegy</b> a jegy kiállításának napján számít, a sztornózottak és a szolgáltatás-nyugták nélkül; a „foglalásból kifizetett” az a rész, amely korábbi fizetés nélküli foglalásból lett kifizetve, ezért egy nap értéke nagyobb is lehet a foglaltnál.
+      A bevezetés előtti foglalások besorolása becsült.
+    </p>
+  </div>
+</section>

@@ -23,10 +23,12 @@ class Reservation extends Model
         'payment_provider',
         'payment_ref',
         'expires_at',
+        'is_hold',
     ];
 
     protected $casts = [
         'expires_at' => 'datetime',
+        'is_hold' => 'boolean',
     ];
 
     public function showtime()

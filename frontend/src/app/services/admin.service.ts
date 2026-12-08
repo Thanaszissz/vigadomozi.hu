@@ -688,6 +688,11 @@ export class AdminService {
     return this.http.get<ShowtimeOccupancyReport>(`${this.apiUrl}/reports/showtimes`, { params: { period, date } });
   }
 
+  /** Foglalások és kifizetések: az adott napon (éves nézetben hónapban) foglalt és kifizetett jegyek. */
+  getReservationActivity(period: 'day' | 'week' | 'month' | 'year', date: string): Observable<ReservationActivityReport> {
+    return this.http.get<ReservationActivityReport>(`${this.apiUrl}/reports/reservation-activity`, { params: { period, date } });
+  }
+
   // Helyszíni jegyeladás
   getShowtimeReservations(showtimeId: number): Observable<any[]> {
     return this.http.get<any[]>(`${this.apiUrl}/showtimes/${showtimeId}/reservations`);
@@ -1166,6 +1171,23 @@ export interface BlacklistCustomer {
   notorious: boolean;
   last_at: string | null;
   incidents: BlacklistIncident[];
+}
+
+export interface ReservationActivityRow {
+  key: string;
+  booked_reservations: number;
+  booked_tickets: number;
+  paid_from_holds: number;
+  paid_total: number;
+}
+
+export interface ReservationActivityReport {
+  period: 'day' | 'week' | 'month' | 'year';
+  group: 'day' | 'month';
+  from: string;
+  to: string;
+  summary: { booked_reservations: number; booked_tickets: number; paid_from_holds: number; paid_total: number };
+  rows: ReservationActivityRow[];
 }
 
 export interface ShowtimeOccupancyRow {

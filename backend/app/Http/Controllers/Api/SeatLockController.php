@@ -131,6 +131,8 @@ class SeatLockController extends Controller
                 'currency' => 'HUF',
                 'total_amount' => 0,
                 'expires_at' => $expiresAt,
+                // Fizetés nélküli foglalás (lejárat nélkül): később fizethető ki, a riportokban külön számít
+                'is_hold' => $expiresAt === null,
             ]);
 
             $this->claims->claimSeats($showtime, $reservation, $data['seatKeys'], $expiresAt);

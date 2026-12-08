@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { DateInputComponent } from '../../../../shared/date-time-inputs.component';
 import { SalesStatsAdminComponent } from '../sales-stats/sales-stats-admin.component';
 import { ShowtimeOccupancyAdminComponent } from '../showtime-occupancy/showtime-occupancy-admin.component';
+import { ReservationActivityAdminComponent } from '../reservation-activity/reservation-activity-admin.component';
 import { Router } from '@angular/router';
 import { AdminService } from '../../../../services/admin.service';
 import { AuthService } from '../../../../services/auth.service';
@@ -13,13 +14,13 @@ import { buildDailyReportHtml } from './daily-report-print';
 @Component({
   selector: 'app-reports-admin',
   standalone: true,
-  imports: [CommonModule, FormsModule, DateInputComponent, SalesStatsAdminComponent, ShowtimeOccupancyAdminComponent],
+  imports: [CommonModule, FormsModule, DateInputComponent, SalesStatsAdminComponent, ShowtimeOccupancyAdminComponent, ReservationActivityAdminComponent],
   templateUrl: './reports-admin.component.html',
   styleUrls: ['./reports-admin.component.css']
 })
 export class ReportsAdminComponent implements OnInit {
   selectedDate = new Date().toISOString().split('T')[0];
-  activeTab: 'daily' | 'stats' | 'occupancy' = 'daily';
+  activeTab: 'daily' | 'stats' | 'occupancy' | 'activity' = 'daily';
   loading = false;
   error = '';
 

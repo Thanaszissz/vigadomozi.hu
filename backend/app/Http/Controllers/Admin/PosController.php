@@ -281,6 +281,7 @@ class PosController extends Controller
                     'currency' => 'HUF',
                     'total_amount' => 0,
                     'expires_at' => null,
+                    'is_hold' => true,
                 ]);
 
                 $this->claims->claimSeats($showtime, $reservation, $data['seatKeys'], null, $data['seat_categories'] ?? []);
@@ -588,6 +589,7 @@ class PosController extends Controller
             'currency' => $locked->currency,
             'total_amount' => 0,
             'expires_at' => null,
+            'is_hold' => (bool) $locked->is_hold,
         ]);
 
         $locked->items()->whereIn('seat_key', $paySeats)->update(['reservation_id' => $paidReservation->id]);

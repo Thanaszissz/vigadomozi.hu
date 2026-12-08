@@ -29,6 +29,7 @@ use App\Http\Controllers\Admin\AnalyticsSettingsController;
 use App\Http\Controllers\Admin\CatalogResetController;
 use App\Http\Controllers\Admin\NoShowController;
 use App\Http\Controllers\Admin\ShowtimeOccupancyController;
+use App\Http\Controllers\Admin\ReservationActivityController;
 
 // A jogosultságokat a szerepkörök adják (App\Support\Roles); minden csoport a megfelelő jogot követeli meg.
 
@@ -87,6 +88,7 @@ Route::middleware('permission:reports.view')->group(function () {
     Route::get('reports/daily', [ReportController::class, 'dailyReport']);
     Route::get('reports/sales', [SalesStatsController::class, 'sales']);
     Route::get('reports/showtimes', [ShowtimeOccupancyController::class, 'index']);
+    Route::get('reports/reservation-activity', [ReservationActivityController::class, 'index']);
 });
 
 // Helyszíni jegyeladás (pénztáros, vezető, adminisztrátor)

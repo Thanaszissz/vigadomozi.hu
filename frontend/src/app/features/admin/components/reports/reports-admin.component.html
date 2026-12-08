@@ -8,6 +8,7 @@
     <button type="button" role="tab" [class.active]="activeTab === 'daily'" (click)="activeTab = 'daily'">📅 Napi riport</button>
     <button type="button" role="tab" [class.active]="activeTab === 'stats'" (click)="activeTab = 'stats'">📈 Értékesítési statisztika</button>
     <button type="button" role="tab" [class.active]="activeTab === 'occupancy'" (click)="activeTab = 'occupancy'">🎬 Lement előadások</button>
+    <button type="button" role="tab" [class.active]="activeTab === 'activity'" (click)="activeTab = 'activity'">📌 Foglalások és kifizetések</button>
   </div>
 
   <!-- Napi riport -->
@@ -167,4 +168,5 @@
   <!-- Értékesítési statisztika (rejtve is megőrzi az állapotát) -->
   <app-sales-stats-admin [hidden]="activeTab !== 'stats'"></app-sales-stats-admin>
   <app-showtime-occupancy-admin *ngIf="activeTab === 'occupancy'"></app-showtime-occupancy-admin>
+  <app-reservation-activity-admin *ngIf="activeTab === 'activity'"></app-reservation-activity-admin>
 </div>

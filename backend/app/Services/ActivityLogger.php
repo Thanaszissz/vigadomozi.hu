@@ -125,6 +125,7 @@ class ActivityLogger
         'report.export_tickets_pdf' => ['report', 'Jegyek exportálása (PDF)'],
         'report.export_reservations' => ['report', 'Foglalások exportálása'],
         'report.showtime_occupancy' => ['report', 'Lement előadások riport megtekintése'],
+        'report.reservation_activity' => ['report', 'Foglalások és kifizetések riport megtekintése'],
     ];
 
     /**
