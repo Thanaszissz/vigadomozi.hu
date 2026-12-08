@@ -1532,13 +1532,14 @@ export class PosAdminComponent implements OnInit, OnDestroy, DoCheck {
       },
       error: (err) => {
         this.processing = false;
-        const errors = err?.error?.errors;
-        this.error = (multi && errors && (Object.values(errors) as string[][])[0]?.[0]) || err?.error?.message || 'A jegyeladás sikertelen. Próbálja újra.';
         if (err?.status === 409 || err?.status === 422) {
           // Kosárnál a kosár megmarad (a hibás tétel kivehető), a kijelölésből csak a már nem szabad székek esnek ki
           if (!multi) this.selectedSeats = [];
           this.refresh();
         }
+        // A frissítés törli a hibaüzenetet, ezért csak utána állítjuk be
+        const errors = err?.error?.errors;
+        this.error = (multi && errors && (Object.values(errors) as string[][])[0]?.[0]) || err?.error?.message || 'A jegyeladás sikertelen. Próbálja újra.';
       }
     });
   }
